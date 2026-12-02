@@ -146,6 +146,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setWorkspaceModules([]);
   };
 
+  useEffect(() => {
+    const handleSessionExpired = () => {
+      logout();
+    };
+    window.addEventListener('sigea:session-expired', handleSessionExpired);
+    return () => window.removeEventListener('sigea:session-expired', handleSessionExpired);
+  }, []);
+
   const updateCurrentUser = (updatedUser: UserGetDto) => {
     setUser(updatedUser);
     localStorage.setItem('sigea_user', JSON.stringify(updatedUser));

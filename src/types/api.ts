@@ -106,6 +106,19 @@ export interface RegisterResponseDto {
   expiresIn: number;
 }
 
+export interface ForgotPasswordRequestDto {
+  login: string;
+}
+
+export interface ResetPasswordRequestDto {
+  token: string;
+  newPassword: string;
+}
+
+export interface AuthMessageResponseDto {
+  message: string;
+}
+
 export interface EnvironmentGetDto {
   id: string;
   workspaceId: string;

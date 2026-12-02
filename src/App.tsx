@@ -62,6 +62,14 @@ export const App: React.FC = () => {
               </PublicRoute>
             }
           />
+          <Route
+            path="/reset-password"
+            element={
+              <PublicRoute>
+                <AuthPage initialMode="reset" />
+              </PublicRoute>
+            }
+          />
           <Route path="/painel" element={<RoleHomeRedirect />} />
           <Route
             path="/portal"

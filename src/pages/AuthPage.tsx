@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ReservaFacilLogo } from '../components/ReservaFacilLogo';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
@@ -50,11 +50,19 @@ const MODULE_LABELS: Record<string, { label: string; description: string }> = {
   },
 };
 
-export const AuthPage: React.FC = () => {
+interface AuthPageProps {
+  initialMode?: 'login' | 'register' | 'forgot' | 'reset';
+}
+
+export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => {
   const { login, register } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const urlToken = searchParams.get('token') || '';
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot' | 'reset'>(
+    urlToken ? 'reset' : initialMode
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -62,6 +70,26 @@ export const AuthPage: React.FC = () => {
   // Estado Login
   const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+
+  // Estado Esqueci minha senha / Redefinir senha
+  const [forgotIdentifier, setForgotIdentifier] = useState('');
+  const [resetToken, setResetToken] = useState(urlToken);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+
+  useEffect(() => {
+    if (sessionStorage.getItem('sigea_session_expired') === '1') {
+      sessionStorage.removeItem('sigea_session_expired');
+      setError('Sua sessão expirou. Faça login novamente para continuar.');
+    }
+  }, []);
+
+  useEffect(() => {
+    if (urlToken) {
+      setResetToken(urlToken);
+      setMode('reset');
+    }
+  }, [urlToken]);
 
   // Estado Cadastro (Workspace + Owner + Módulos)
   const [workspaceName, setWorkspaceName] = useState('');
@@ -148,6 +176,54 @@ export const AuthPage: React.FC = () => {
       navigate('/painel');
     } catch (err: any) {
       setError(err.message || 'Falha na autenticação. Verifique suas credenciais.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleForgotSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSuccessMsg(null);
+    setLoading(true);
+    try {
+      const res = await api.auth.forgotPassword({ login: forgotIdentifier.trim() });
+      setSuccessMsg(res.message);
+      setForgotIdentifier('');
+    } catch (err: any) {
+      setError(err.message || 'Não foi possível enviar o e-mail de recuperação.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResetSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSuccessMsg(null);
+
+    if (newPassword.length < 6) {
+      setError('A nova senha deve conter pelo menos 6 caracteres.');
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setError('A confirmação de senha não confere com a nova senha.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await api.auth.resetPassword({
+        token: resetToken.trim(),
+        newPassword,
+      });
+      setSuccessMsg(res.message);
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setMode('login');
+      navigate('/login', { replace: true });
+    } catch (err: any) {
+      setError(err.message || 'Não foi possível redefinir a senha. O link pode ter expirado.');
     } finally {
       setLoading(false);
     }
@@ -317,7 +393,7 @@ export const AuthPage: React.FC = () => {
 
                     <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-2 pt-2">
                       <div></div>
-                      <div className="md:col-span-2 flex items-center gap-3">
+                      <div className="md:col-span-2 flex flex-wrap items-center gap-3">
                         <button
                           type="submit"
                           disabled={loading}
@@ -328,12 +404,166 @@ export const AuthPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => {
+                            setMode('forgot');
+                            setError(null);
+                            setSuccessMsg(null);
+                          }}
+                          className="text-xs text-[#003366] hover:underline cursor-pointer"
+                        >
+                          Esqueci minha senha
+                        </button>
+                        <span className="text-[#cbd5e1]">•</span>
+                        <button
+                          type="button"
+                          onClick={() => {
                             setMode('register');
                             setError(null);
+                            setSuccessMsg(null);
                           }}
                           className="text-xs text-[#003366] hover:underline cursor-pointer"
                         >
                           Cadastrar Nova Unidade
+                        </button>
+                      </div>
+                    </div>
+                  </form>
+                </div>
+              ) : mode === 'forgot' ? (
+                /* MODO ESQUECI MINHA SENHA */
+                <div>
+                  <div className="mb-5 pb-2 border-b border-[#e2e8f0] flex items-center justify-between">
+                    <span className="text-xs font-bold text-[#003366] uppercase">
+                      Recuperação de Senha via E-mail
+                    </span>
+                  </div>
+
+                  <p className="text-xs text-[#475569] mb-4">
+                    Informe seu usuário ou e-mail cadastrado. Enviaremos um link seguro (válido por 30 minutos) para você criar uma nova senha.
+                  </p>
+
+                  <form className="space-y-4" onSubmit={handleForgotSubmit}>
+                    <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-2">
+                      <label className="text-xs font-bold text-[#333] text-left md:text-right">
+                        Usuário / E-mail:
+                      </label>
+                      <div className="md:col-span-2">
+                        <input
+                          type="text"
+                          value={forgotIdentifier}
+                          onChange={(e) => setForgotIdentifier(e.target.value)}
+                          placeholder="Informe seu usuário ou e-mail cadastrado"
+                          required
+                          className="w-full bg-white border border-[#ced4da] rounded px-3 py-1.5 text-xs text-[#212529] focus:outline-none focus:border-[#003366]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-2 pt-2">
+                      <div></div>
+                      <div className="md:col-span-2 flex flex-wrap items-center gap-3">
+                        <button
+                          type="submit"
+                          disabled={loading}
+                          className="px-6 py-2 bg-[#003366] hover:bg-[#002244] disabled:opacity-60 text-white font-bold rounded text-xs uppercase tracking-wider transition cursor-pointer"
+                        >
+                          {loading ? 'Enviando...' : 'Enviar Link de Recuperação'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMode('login');
+                            setError(null);
+                          }}
+                          className="text-xs text-[#003366] hover:underline cursor-pointer"
+                        >
+                          Voltar para o Login
+                        </button>
+                      </div>
+                    </div>
+                  </form>
+                </div>
+              ) : mode === 'reset' ? (
+                /* MODO REDEFINIR SENHA */
+                <div>
+                  <div className="mb-5 pb-2 border-b border-[#e2e8f0] flex items-center justify-between">
+                    <span className="text-xs font-bold text-[#003366] uppercase">
+                      Definir Nova Senha de Acesso
+                    </span>
+                  </div>
+
+                  <form className="space-y-4" onSubmit={handleResetSubmit}>
+                    {!urlToken && (
+                      <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-2">
+                        <label className="text-xs font-bold text-[#333] text-left md:text-right">
+                          Token de Recuperação:
+                        </label>
+                        <div className="md:col-span-2">
+                          <input
+                            type="text"
+                            value={resetToken}
+                            onChange={(e) => setResetToken(e.target.value)}
+                            placeholder="Cole o token recebido no e-mail"
+                            required
+                            className="w-full bg-white border border-[#ced4da] rounded px-3 py-1.5 text-xs font-mono text-[#212529] focus:outline-none focus:border-[#003366]"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-2">
+                      <label className="text-xs font-bold text-[#333] text-left md:text-right">
+                        Nova Senha:
+                      </label>
+                      <div className="md:col-span-2">
+                        <input
+                          type="password"
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          placeholder="Mínimo de 6 caracteres"
+                          required
+                          minLength={6}
+                          className="w-full bg-white border border-[#ced4da] rounded px-3 py-1.5 text-xs text-[#212529] focus:outline-none focus:border-[#003366]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-2">
+                      <label className="text-xs font-bold text-[#333] text-left md:text-right">
+                        Confirmar Nova Senha:
+                      </label>
+                      <div className="md:col-span-2">
+                        <input
+                          type="password"
+                          value={confirmNewPassword}
+                          onChange={(e) => setConfirmNewPassword(e.target.value)}
+                          placeholder="Repita a nova senha"
+                          required
+                          minLength={6}
+                          className="w-full bg-white border border-[#ced4da] rounded px-3 py-1.5 text-xs text-[#212529] focus:outline-none focus:border-[#003366]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-2 pt-2">
+                      <div></div>
+                      <div className="md:col-span-2 flex flex-wrap items-center gap-3">
+                        <button
+                          type="submit"
+                          disabled={loading}
+                          className="px-6 py-2 bg-[#003366] hover:bg-[#002244] disabled:opacity-60 text-white font-bold rounded text-xs uppercase tracking-wider transition cursor-pointer"
+                        >
+                          {loading ? 'Salvando...' : 'Salvar Nova Senha'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMode('login');
+                            setError(null);
+                            navigate('/login', { replace: true });
+                          }}
+                          className="text-xs text-[#003366] hover:underline cursor-pointer"
+                        >
+                          Voltar para o Login
                         </button>
                       </div>
                     </div>

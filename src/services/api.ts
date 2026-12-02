@@ -1,4 +1,5 @@
 import type {
+  AuthMessageResponseDto,
   EnvironmentCreateDto,
   EnvironmentGetDto,
   EnvironmentRecommendationItemDto,
@@ -7,6 +8,7 @@ import type {
   EnvironmentResourceGetDto,
   EnvironmentResourceUpdateDto,
   EnvironmentUpdateDto,
+  ForgotPasswordRequestDto,
   KeyCreateDto,
   KeyGetDto,
   KeyUpdateDto,
@@ -21,6 +23,7 @@ import type {
   ReservationGetDto,
   ReservationHistoryGetDto,
   ReservationUpdateDto,
+  ResetPasswordRequestDto,
   UserCreateDto,
   UserGetDto,
   UserProfileUpdateDto,
@@ -60,6 +63,16 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
   const data = await response.json().catch(() => null);
 
+  if (response.status === 401 && !path.startsWith('/auth/')) {
+    localStorage.removeItem('sigea_token');
+    localStorage.removeItem('sigea_user');
+    localStorage.removeItem('sigea_workspace');
+    localStorage.removeItem('sigea_workspace_modules');
+    sessionStorage.setItem('sigea_session_expired', '1');
+    window.dispatchEvent(new Event('sigea:session-expired'));
+    throw new Error('Sua sessão expirou. Faça login novamente.');
+  }
+
   if (!response.ok) {
     const errorMessage =
       data?.message || `Erro na comunicação com o servidor (HTTP ${response.status})`;
@@ -78,6 +91,16 @@ export const api = {
       }),
     register: (payload: RegisterRequestDto) =>
       request<RegisterResponseDto>('/auth/register', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    forgotPassword: (payload: ForgotPasswordRequestDto) =>
+      request<AuthMessageResponseDto>('/auth/forgot-password', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    resetPassword: (payload: ResetPasswordRequestDto) =>
+      request<AuthMessageResponseDto>('/auth/reset-password', {
         method: 'POST',
         body: JSON.stringify(payload),
       }),
