@@ -15,7 +15,9 @@ import {
   CalendarCheck,
   CalendarDays,
   CheckCircle2,
+  Download,
   Eye,
+  FileText,
   History,
   Info,
   KeyRound,
@@ -29,6 +31,10 @@ import {
 import { EnvironmentRecommendationAssistant } from '../components/EnvironmentRecommendationAssistant';
 import { ReservationPlanner } from '../components/ReservationPlanner';
 import { UserProfileSettings } from '../components/UserProfileSettings';
+import {
+  exportReservationHistoryCsv,
+  exportReservationHistoryPdf,
+} from '../utils/exportReports';
 
 /**
  * Página exclusiva para usuários com role COMMON.
@@ -865,12 +871,45 @@ export const CommonDashboardPage: React.FC = () => {
         <div className="space-y-5">
           {/* Painel de Filtros por Data, Ambiente e Situação */}
           <div className="bg-white border border-[#b8c2cc] rounded overflow-hidden">
-            <div className="bg-[#003366] text-white px-4 py-2.5 flex items-center justify-between">
+            <div className="bg-[#003366] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <History className="w-4 h-4 text-[#99badd]" />
                 <span className="text-xs font-bold uppercase">
                   Filtrar Histórico de Reservas por Data / Período
                 </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    exportReservationHistoryCsv(
+                      filteredReservationHistories,
+                      user?.workspaceName
+                    )
+                  }
+                  disabled={filteredReservationHistories.length === 0}
+                  className="inline-flex items-center gap-1.5 text-[11px] bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold px-2.5 py-1 rounded transition cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Exportar CSV</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    exportReservationHistoryPdf(
+                      filteredReservationHistories,
+                      user?.workspaceName,
+                      histFilterStartDate || histFilterEndDate
+                        ? `${histFilterStartDate || '...'} até ${histFilterEndDate || '...'}`
+                        : 'Todo o período'
+                    )
+                  }
+                  disabled={filteredReservationHistories.length === 0}
+                  className="inline-flex items-center gap-1.5 text-[11px] bg-[#002244] hover:bg-[#001830] disabled:opacity-50 text-white border border-white/20 font-semibold px-2.5 py-1 rounded transition cursor-pointer"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Exportar PDF</span>
+                </button>
               </div>
             </div>
 
