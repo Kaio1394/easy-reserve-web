@@ -43,7 +43,7 @@ import {
  * - OWNER: pode tudo (Ambientes, Elementos/Recursos, Chaves e também adicionar, editar e excluir Usuários).
  */
 export const ManagementDashboardPage: React.FC = () => {
-  const { user, workspaceSlug } = useAuth();
+  const { user } = useAuth();
   const isOwner = user?.role === 'OWNER';
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
@@ -744,20 +744,18 @@ export const ManagementDashboardPage: React.FC = () => {
       <div className="mb-4 bg-white border border-[#b8c2cc] rounded px-4 py-2.5 flex items-center justify-between">
         <div>
           <span className="text-xs font-bold text-[#003366] uppercase">
-            {activeTab === 'overview' && 'Resumo Geral da Unidade Gestora'}
+            {activeTab === 'overview' && 'Resumo Geral da Unidade'}
             {activeTab === 'reservations' &&
-              'Reserva de Ambientes e Espaços com Controle de Chave em Uso'}
+              'Reserva de Ambientes e Controle de Chaves'}
             {activeTab === 'reservation_history' &&
-              'Histórico de Reservas e Consulta por Período / Data'}
+              'Histórico de Reservas e Consulta por Período'}
             {activeTab === 'environments' &&
-              'Gestão de Ambientes Físicos e Associação de Elementos (ADMIN / OWNER)'}
+              'Gestão de Ambientes e Associação de Elementos'}
             {activeTab === 'resources' &&
-              'Catálogo de Elementos & Recursos da Unidade (ADMIN / OWNER)'}
-            {activeTab === 'keys' && 'Portaria — Controle de Empréstimo e Guarda de Chaves'}
-            {activeTab === 'users' &&
-              (isOwner
-                ? 'Credenciamento Funcional de Servidores (Exclusivo OWNER)'
-                : 'Relação de Servidores da Unidade (Somente Leitura para ADMIN)')}
+              'Catálogo de Elementos e Recursos da Unidade'}
+            {activeTab === 'keys' && 'Controle de Empréstimo e Guarda de Chaves'}
+            {activeTab === 'users' && 'Servidores e Usuários da Unidade'}
+            {activeTab === 'settings' && 'Configurações da Conta e Meu Perfil'}
           </span>
         </div>
 
@@ -1250,9 +1248,6 @@ export const ManagementDashboardPage: React.FC = () => {
             <div className="bg-[#003366] text-white px-4 py-2.5 flex items-center justify-between">
               <span className="text-xs font-bold uppercase">
                 Quadro Geral de Ambientes, Elementos Associados e Chaves
-              </span>
-              <span className="text-[11px] font-mono text-[#b3c7dd]">
-                Slug da Unidade: {workspaceSlug || 'ATUAL'}
               </span>
             </div>
 

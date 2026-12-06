@@ -12,7 +12,6 @@ import {
   LogOut,
   MonitorSpeaker,
   Settings,
-  Shield,
   Users,
 } from 'lucide-react';
 
@@ -41,10 +40,16 @@ export const SeiLayout: React.FC<SeiLayoutProps> = ({
   onChatbotDataChanged,
   children,
 }) => {
-  const { user, workspace, workspaceSlug, workspaceModules, logout } = useAuth();
+  const { user, workspace, workspaceModules, logout } = useAuth();
 
   const unitName = workspace?.name || user?.workspaceName || 'Unidade Vinculada';
-  const unitSlug = workspaceSlug || 'sem-slug';
+
+  const roleBadgeLabel =
+    user?.role === 'OWNER'
+      ? 'Proprietário'
+      : user?.role === 'ADMIN'
+      ? 'Administrador'
+      : 'Usuário';
 
   // Módulos padrão obrigatórios (MOD-01 a MOD-06) sempre ficam habilitados se não houver restrição explícita (active === false)
   const disabledSlugs = new Set(
@@ -117,38 +122,34 @@ export const SeiLayout: React.FC<SeiLayoutProps> = ({
 
   return (
     <div className="min-h-screen flex flex-col bg-[#eef1f4] text-[#1f2933]">
-      {/* Barra Superior Institucional SEI */}
+      {/* Barra Superior */}
       <header className="bg-[#003366] text-white border-b-2 border-[#002244] shadow-xs">
         <div className="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <ReservaFacilLogo className="w-9 h-9 drop-shadow-sm" />
             <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs sm:text-sm font-bold tracking-tight">
-                  RESERVA FÁCIL
-                </span>
-                <span className="hidden md:inline-block text-[10px] font-mono bg-emerald-500/20 text-emerald-200 px-2 py-0.5 rounded border border-emerald-400/30 font-bold">
-                  SLUG: {unitSlug}
-                </span>
-              </div>
-              <p className="text-[11px] text-[#b3c7dd] flex items-center gap-1.5">
-                <span>Unidade Gestora:</span>
-                <strong className="text-white">{unitName}</strong>
-                <span className="font-mono text-[10px] bg-[#002244] text-[#99badd] px-1.5 py-0.2 rounded">
-                  /{unitSlug}
-                </span>
+              <span className="text-xs sm:text-sm font-bold tracking-tight block leading-tight">
+                RESERVA FÁCIL
+              </span>
+              <p className="text-[11px] text-[#b3c7dd] leading-tight mt-0.5">
+                {unitName}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-4">
-            <div className="hidden sm:flex flex-col items-end text-right">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => onSelectTab('settings')}
+              title="Abrir Meu Perfil e Configurações"
+              className="hidden sm:flex flex-col items-end text-right hover:opacity-90 transition cursor-pointer"
+            >
               <div className="flex items-center gap-1.5">
                 <span className="text-xs font-bold">
                   {user?.name || user?.username}
                 </span>
                 <span
-                  className={`text-[10px] font-mono px-1.5 py-0.2 rounded border ${
+                  className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border leading-none ${
                     user?.role === 'OWNER'
                       ? 'bg-amber-400/20 text-amber-200 border-amber-300/40'
                       : user?.role === 'ADMIN'
@@ -156,11 +157,11 @@ export const SeiLayout: React.FC<SeiLayoutProps> = ({
                       : 'bg-slate-400/20 text-slate-200 border-slate-300/40'
                   }`}
                 >
-                  {user?.role}
+                  {roleBadgeLabel}
                 </span>
               </div>
               <span className="text-[11px] text-[#b3c7dd]">{user?.email}</span>
-            </div>
+            </button>
 
             <button
               onClick={logout}
@@ -174,16 +175,15 @@ export const SeiLayout: React.FC<SeiLayoutProps> = ({
         </div>
       </header>
 
-      {/* Corpo com Menu Lateral Estilo SEI + Área de Trabalho */}
+      {/* Corpo com Menu Lateral + Área de Trabalho */}
       <div className="flex-1 max-w-7xl w-full mx-auto px-4 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Sidebar SEI */}
+        {/* Sidebar */}
         <aside className="lg:col-span-3 space-y-4">
           <div className="bg-white border border-[#b8c2cc] rounded overflow-hidden">
-            <div className="bg-[#f8f9fa] px-3.5 py-2.5 border-b border-[#b8c2cc] flex items-center justify-between">
+            <div className="bg-[#f8f9fa] px-3.5 py-2.5 border-b border-[#b8c2cc]">
               <span className="text-[11px] font-bold text-[#003366] uppercase tracking-wider">
                 Menu de Operações
               </span>
-              <Shield className="w-3.5 h-3.5 text-[#003366]" />
             </div>
 
             <nav className="divide-y divide-[#e2e8f0]">
@@ -197,25 +197,14 @@ export const SeiLayout: React.FC<SeiLayoutProps> = ({
                   <div key={item.id}>
                     <button
                       onClick={() => onSelectTab(item.id)}
-                      className={`w-full px-3.5 py-2.5 flex items-center justify-between text-left text-xs transition cursor-pointer ${
+                      className={`w-full px-3.5 py-2.5 flex items-center gap-2.5 text-left text-xs transition cursor-pointer ${
                         active
                           ? 'bg-[#003366] text-white font-bold'
                           : 'text-[#333] hover:bg-[#f1f5f9]'
                       }`}
                     >
-                      <div className="flex items-center gap-2.5">
-                        {item.icon}
-                        <span>{item.label}</span>
-                      </div>
-                      <span
-                        className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
-                          active
-                            ? 'bg-[#002244] text-[#b3c7dd]'
-                            : 'bg-[#eef1f4] text-[#6c757d]'
-                        }`}
-                      >
-                        {item.code}
-                      </span>
+                      {item.icon}
+                      <span>{item.label}</span>
                     </button>
 
                     {item.id === 'reservations' && (
@@ -256,59 +245,23 @@ export const SeiLayout: React.FC<SeiLayoutProps> = ({
               })}
             </nav>
           </div>
-
-          {/* Card de Identificação da Unidade & Sessão */}
-          <div className="bg-white border border-[#b8c2cc] rounded p-3.5 text-xs space-y-2">
-            <div className="pb-1.5 border-b border-[#e2e8f0] font-bold text-[#003366] uppercase text-[11px]">
-              Unidade & Credencial
-            </div>
-            <div className="flex justify-between items-center">
-              <span className="text-[#6c757d]">Workspace Slug:</span>
-              <span className="font-mono font-bold text-white bg-[#003366] px-2 py-0.5 rounded text-[11px]">
-                {unitSlug}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-[#6c757d]">Unidade:</span>
-              <span className="font-semibold text-right truncate max-w-[140px]" title={unitName}>
-                {unitName}
-              </span>
-            </div>
-            <div className="flex justify-between pt-1 border-t border-[#f1f5f9]">
-              <span className="text-[#6c757d]">Operador:</span>
-              <span className="font-semibold text-right">
-                {user?.name || user?.username}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-[#6c757d]">Nível de Acesso:</span>
-              <span className="font-mono font-bold text-[#003366]">{user?.role}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-[#6c757d]">CPF:</span>
-              <span className="font-mono">{user?.cpf || 'Não informado'}</span>
-            </div>
-          </div>
         </aside>
 
         {/* Área Principal */}
         <main className="lg:col-span-9">{children}</main>
       </div>
 
-      {/* Rodapé Institucional */}
+      {/* Rodapé */}
       <footer className="bg-white border-t border-[#b8c2cc] py-3 px-4 text-xs text-[#6c757d]">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span>
-              RESERVA FÁCIL — Gestão de Espaços e Controle de Chaves
-            </span>
-            <span className="text-[#adb5bd]">•</span>
-            <span className="font-mono text-[11px] text-[#003366] font-semibold bg-[#eef4fb] px-1.5 py-0.5 rounded border border-[#d0e1f3]" title={`Commit: ${APP_VERSION.gitCommit} • Build: ${APP_VERSION.buildTime}`}>
-              v{APP_VERSION.version} (build #{APP_VERSION.buildNumber})
-            </span>
-          </div>
-          <span className="font-mono text-[11px]">
-            WORKSPACE: {unitSlug} • PERFIL: {user?.role}
+          <span>
+            RESERVA FÁCIL — Gestão de Espaços e Controle de Chaves
+          </span>
+          <span
+            className="font-mono text-[11px] text-[#003366] font-semibold bg-[#eef4fb] px-1.5 py-0.5 rounded border border-[#d0e1f3]"
+            title={`Commit: ${APP_VERSION.gitCommit} • Build: ${APP_VERSION.buildTime}`}
+          >
+            v{APP_VERSION.version} (build #{APP_VERSION.buildNumber})
           </span>
         </div>
       </footer>

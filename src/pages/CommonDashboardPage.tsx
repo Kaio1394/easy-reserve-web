@@ -36,7 +36,7 @@ import { UserProfileSettings } from '../components/UserProfileSettings';
  * além de realizar a Reserva de Ambientes (MOD-06) informando a chave utilizada.
  */
 export const CommonDashboardPage: React.FC = () => {
-  const { user, workspaceSlug } = useAuth();
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
 
   const [environments, setEnvironments] = useState<EnvironmentGetDto[]>([]);
@@ -276,11 +276,13 @@ export const CommonDashboardPage: React.FC = () => {
         <div className="flex items-center gap-2">
           <Eye className="w-4 h-4 text-[#003366]" />
           <span className="text-xs font-bold text-[#003366] uppercase">
-            {activeTab === 'reservations'
-              ? 'Módulo de Reserva de Ambientes & Retirada de Chaves (MOD-06)'
-              : activeTab === 'reservation_history'
-              ? 'Histórico de Reservas e Consulta por Período / Data'
-              : 'Portal de Consulta e Reserva do Servidor'}
+            {activeTab === 'overview' && 'Resumo Geral da Unidade'}
+            {activeTab === 'reservations' && 'Reserva de Ambientes e Retirada de Chaves'}
+            {activeTab === 'reservation_history' && 'Histórico de Reservas e Consulta por Período'}
+            {activeTab === 'environments' && 'Consulta de Ambientes e Espaços'}
+            {activeTab === 'resources' && 'Elementos e Equipamentos Disponíveis'}
+            {activeTab === 'keys' && 'Situação das Chaves na Portaria'}
+            {activeTab === 'settings' && 'Configurações da Conta e Meu Perfil'}
           </span>
         </div>
 
@@ -734,9 +736,6 @@ export const CommonDashboardPage: React.FC = () => {
             <div className="bg-[#003366] text-white px-4 py-2.5 flex items-center justify-between">
               <span className="text-xs font-bold uppercase">
                 Quadro de Disponibilidade de Ambientes, Elementos e Chaves
-              </span>
-              <span className="text-[11px] font-mono text-[#b3c7dd]">
-                Slug da Unidade: {workspaceSlug || 'ATUAL'}
               </span>
             </div>
 
