@@ -334,3 +334,24 @@ export interface ReservationHistoryGetDto {
 }
 
 
+
+export interface ChatMessageDto {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface ChatRequestDto {
+  message: string;
+  history?: ChatMessageDto[];
+}
+
+export interface ChatResponseDto {
+  reply: string;
+  actionsExecuted: string[];
+  dataChanged: boolean;
+}
+
+export interface ChatbotStatusDto {
+  enabled: boolean;
+  model: string;
+}

@@ -26,6 +26,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { ChatbotAssistant } from '../components/ChatbotAssistant';
 import { EnvironmentRecommendationAssistant } from '../components/EnvironmentRecommendationAssistant';
 import { ReservationPlanner } from '../components/ReservationPlanner';
 import { UserProfileSettings } from '../components/UserProfileSettings';
@@ -1237,6 +1238,15 @@ export const CommonDashboardPage: React.FC = () => {
       {/* ABA 5: CONFIGURAÇÕES DA CONTA & MEU PERFIL (MOD-07) */}
       {activeTab === 'settings' && (
         <UserProfileSettings />
+      )}
+
+      {/* ABA 6: ASSISTENTE VIRTUAL / CHATBOT IA (MOD-08) */}
+      {activeTab === 'chatbot' && (
+        <ChatbotAssistant
+          userName={user?.name}
+          workspaceName={user?.workspaceName}
+          onDataChanged={loadData}
+        />
       )}
     </SeiLayout>
   );

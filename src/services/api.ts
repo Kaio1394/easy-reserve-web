@@ -1,5 +1,8 @@
 import type {
   AuthMessageResponseDto,
+  ChatbotStatusDto,
+  ChatRequestDto,
+  ChatResponseDto,
   EnvironmentCreateDto,
   EnvironmentGetDto,
   EnvironmentRecommendationItemDto,
@@ -258,5 +261,14 @@ export const api = {
     findAll: () => request<ReservationHistoryGetDto[]>('/reservation-histories'),
     findByEnvironmentId: (environmentId: string) =>
       request<ReservationHistoryGetDto[]>(`/reservation-histories/environment/${environmentId}`),
+  },
+
+  chatbot: {
+    status: () => request<ChatbotStatusDto>('/chatbot/status'),
+    sendMessage: (payload: ChatRequestDto) =>
+      request<ChatResponseDto>('/chatbot/message', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
   },
 };

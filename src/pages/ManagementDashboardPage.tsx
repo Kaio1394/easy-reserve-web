@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { ChatbotAssistant } from '../components/ChatbotAssistant';
 import { EnvironmentRecommendationAssistant } from '../components/EnvironmentRecommendationAssistant';
 import { ReservationPlanner } from '../components/ReservationPlanner';
 import { UserProfileSettings } from '../components/UserProfileSettings';
@@ -2338,6 +2339,17 @@ export const ManagementDashboardPage: React.FC = () => {
       {/* =================================================================== */}
       {activeTab === 'settings' && (
         <UserProfileSettings />
+      )}
+
+      {/* =================================================================== */}
+      {/* ABA MOD-08: ASSISTENTE VIRTUAL (CHATBOT IA) */}
+      {/* =================================================================== */}
+      {activeTab === 'chatbot' && (
+        <ChatbotAssistant
+          userName={user?.name}
+          workspaceName={user?.workspaceName}
+          onDataChanged={loadAllData}
+        />
       )}
     </SeiLayout>
   );

@@ -6,6 +6,7 @@ import { api } from '../services/api';
 import type { ModuleGetDto } from '../types/api';
 import {
   AlertCircle,
+  Bot,
   Building2,
   CalendarCheck,
   CheckCircle2,
@@ -47,6 +48,10 @@ const MODULE_LABELS: Record<string, { label: string; description: string }> = {
   'MOD-07': {
     label: 'Configurações',
     description: 'Pesos de relevância dos recursos e parâmetros de recomendação de salas',
+  },
+  'MOD-08': {
+    label: 'Assistente Virtual (Chatbot)',
+    description: 'Atendimento por IA para consultar disponibilidade, sugerir e reservar ambientes por conversa',
   },
 };
 
@@ -141,6 +146,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
         return <CalendarCheck className="w-4 h-4" />;
       case 'MOD-07':
         return <Settings className="w-4 h-4" />;
+      case 'MOD-08':
+        return <Bot className="w-4 h-4" />;
       default:
         return <LayoutDashboard className="w-4 h-4" />;
     }

@@ -3,6 +3,7 @@ import { ReservaFacilLogo } from './ReservaFacilLogo';
 import { useAuth } from '../context/AuthContext';
 import { APP_VERSION } from '../version';
 import {
+  Bot,
   Building2,
   CalendarCheck,
   History,
@@ -23,7 +24,8 @@ export type ActiveTab =
   | 'resources'
   | 'keys'
   | 'users'
-  | 'settings';
+  | 'settings'
+  | 'chatbot';
 
 interface SeiLayoutProps {
   activeTab: ActiveTab;
@@ -107,6 +109,13 @@ export const SeiLayout: React.FC<SeiLayoutProps> = ({
       code: 'MOD-07',
       icon: <Settings className="w-4 h-4" />,
       visible: isModuleEnabled('MOD-07'),
+    },
+    {
+      id: 'chatbot',
+      label: 'Assistente Virtual',
+      code: 'MOD-08',
+      icon: <Bot className="w-4 h-4" />,
+      visible: isModuleEnabled('MOD-08'),
     },
   ];
 
