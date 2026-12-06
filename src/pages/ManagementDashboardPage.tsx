@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ChatbotAssistant } from '../components/ChatbotAssistant';
 import { EnvironmentRecommendationAssistant } from '../components/EnvironmentRecommendationAssistant';
 import { ReservationPlanner } from '../components/ReservationPlanner';
 import { UserProfileSettings } from '../components/UserProfileSettings';
@@ -735,7 +734,12 @@ export const ManagementDashboardPage: React.FC = () => {
   });
 
   return (
-    <SeiLayout activeTab={activeTab} onSelectTab={setActiveTab} showUsersTab={true}>
+    <SeiLayout
+      activeTab={activeTab}
+      onSelectTab={setActiveTab}
+      showUsersTab={true}
+      onChatbotDataChanged={loadAllData}
+    >
       {/* Barra de Status da Operação */}
       <div className="mb-4 bg-white border border-[#b8c2cc] rounded px-4 py-2.5 flex items-center justify-between">
         <div>
@@ -2339,17 +2343,6 @@ export const ManagementDashboardPage: React.FC = () => {
       {/* =================================================================== */}
       {activeTab === 'settings' && (
         <UserProfileSettings />
-      )}
-
-      {/* =================================================================== */}
-      {/* ABA MOD-08: ASSISTENTE VIRTUAL (CHATBOT IA) */}
-      {/* =================================================================== */}
-      {activeTab === 'chatbot' && (
-        <ChatbotAssistant
-          userName={user?.name}
-          workspaceName={user?.workspaceName}
-          onDataChanged={loadAllData}
-        />
       )}
     </SeiLayout>
   );

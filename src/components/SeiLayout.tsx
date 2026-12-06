@@ -1,9 +1,9 @@
 import React from 'react';
+import { ChatbotAssistant } from './ChatbotAssistant';
 import { ReservaFacilLogo } from './ReservaFacilLogo';
 import { useAuth } from '../context/AuthContext';
 import { APP_VERSION } from '../version';
 import {
-  Bot,
   Building2,
   CalendarCheck,
   History,
@@ -24,13 +24,13 @@ export type ActiveTab =
   | 'resources'
   | 'keys'
   | 'users'
-  | 'settings'
-  | 'chatbot';
+  | 'settings';
 
 interface SeiLayoutProps {
   activeTab: ActiveTab;
   onSelectTab: (tab: ActiveTab) => void;
   showUsersTab?: boolean;
+  onChatbotDataChanged?: () => void | Promise<void>;
   children: React.ReactNode;
 }
 
@@ -38,6 +38,7 @@ export const SeiLayout: React.FC<SeiLayoutProps> = ({
   activeTab,
   onSelectTab,
   showUsersTab = true,
+  onChatbotDataChanged,
   children,
 }) => {
   const { user, workspace, workspaceSlug, workspaceModules, logout } = useAuth();
@@ -109,13 +110,6 @@ export const SeiLayout: React.FC<SeiLayoutProps> = ({
       code: 'MOD-07',
       icon: <Settings className="w-4 h-4" />,
       visible: isModuleEnabled('MOD-07'),
-    },
-    {
-      id: 'chatbot',
-      label: 'Assistente Virtual',
-      code: 'MOD-08',
-      icon: <Bot className="w-4 h-4" />,
-      visible: isModuleEnabled('MOD-08'),
     },
   ];
 
@@ -318,6 +312,15 @@ export const SeiLayout: React.FC<SeiLayoutProps> = ({
           </span>
         </div>
       </footer>
+
+      {/* Widget Flutuante do Assistente Virtual (MOD-08) no canto inferior direito */}
+      {isModuleEnabled('MOD-08') && (
+        <ChatbotAssistant
+          userName={user?.name}
+          workspaceName={unitName}
+          onDataChanged={onChatbotDataChanged}
+        />
+      )}
     </div>
   );
 };

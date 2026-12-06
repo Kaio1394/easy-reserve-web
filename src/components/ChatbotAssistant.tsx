@@ -6,6 +6,10 @@ import {
   Bot,
   CheckCircle2,
   Loader2,
+  Maximize2,
+  MessageSquare,
+  Minimize2,
+  Minus,
   RotateCcw,
   Send,
   Sparkles,
@@ -29,10 +33,9 @@ interface UiMessage {
 
 const QUICK_PROMPTS = [
   'Quais salas estão livres hoje?',
-  'Liste os ambientes e recursos disponíveis',
-  'Recomende uma sala com ar-condicionado e projetor',
+  'Recomende uma sala com ar-condicionado',
   'Quais são minhas reservas ativas?',
-  'Quero reservar uma sala amanhã das 14h às 16h',
+  'Reservar sala amanhã das 14h às 16h',
 ];
 
 function formatTimeNow(): string {
@@ -83,11 +86,14 @@ export const ChatbotAssistant: React.FC<ChatbotAssistantProps> = ({
     id: 'welcome',
     role: 'assistant',
     content: `Olá${userName ? `, **${userName.split(' ')[0]}**` : ''}! Sou o **Assistente Virtual do Reserva Fácil**${
-      workspaceName ? ` na unidade **${workspaceName}**` : ''
-    }.\n\nPosso ajudar você a:\n• Consultar quando um ambiente estará disponível\n• Recomendar a melhor sala conforme os recursos que você precisa\n• Criar ou cancelar reservas direto por aqui (com envio automático de e-mail)\n\nComo posso ajudar hoje?`,
+      workspaceName ? ` (**${workspaceName}**)` : ''
+    }.\n\nPosso consultar horários livres, recomendar a melhor sala e criar ou cancelar reservas por aqui.\n\nComo posso ajudar?`,
     timestamp: formatTimeNow(),
   });
 
+  const [isOpen, setIsOpen] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [hasUnread, setHasUnread] = useState(false);
   const [messages, setMessages] = useState<UiMessage[]>([createWelcomeMessage()]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
@@ -95,8 +101,11 @@ export const ChatbotAssistant: React.FC<ChatbotAssistantProps> = ({
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, sending]);
+    if (isOpen) {
+      setHasUnread(false);
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [messages, sending, isOpen]);
 
   const sendText = async (rawText: string) => {
     const trimmed = rawText.trim();
@@ -134,6 +143,10 @@ export const ChatbotAssistant: React.FC<ChatbotAssistantProps> = ({
         actionsExecuted: response.actionsExecuted,
       };
       setMessages((prev) => [...prev, botMsg]);
+
+      if (!isOpen) {
+        setHasUnread(true);
+      }
 
       if (response.dataChanged && onDataChanged) {
         await onDataChanged();
@@ -175,158 +188,220 @@ export const ChatbotAssistant: React.FC<ChatbotAssistantProps> = ({
   };
 
   return (
-    <div className="bg-white border border-[#b8c2cc] rounded overflow-hidden shadow-xs flex flex-col">
-      {/* Cabeçalho Institucional */}
-      <div className="bg-[#003366] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-[#002244] border border-[#2b5b8c] flex items-center justify-center">
-            <Bot className="w-4 h-4 text-[#99badd]" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold uppercase tracking-wide">
-                Assistente Virtual de Reservas (MOD-08)
-              </span>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">
-                <Sparkles className="w-2.5 h-2.5" />
-                IA Conectada
-              </span>
-            </div>
-            <p className="text-[11px] text-[#b3c7dd]">
-              Converse naturalmente para consultar horários livres, receber sugestões e reservar ambientes
-            </p>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={handleReset}
-          disabled={sending}
-          className="inline-flex items-center gap-1.5 text-xs bg-[#002244] hover:bg-[#001830] disabled:opacity-50 text-[#cce0f5] hover:text-white px-3 py-1.5 rounded border border-[#1a4978] transition cursor-pointer"
+    <div className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-50 flex flex-col items-end">
+      {/* Janela Flutuante do Chatbot (quando aberto) */}
+      {isOpen && (
+        <div
+          className={`mb-3 bg-white border border-[#94a3b8] rounded-xl shadow-2xl overflow-hidden flex flex-col transition-all duration-200 ${
+            isExpanded
+              ? 'w-[calc(100vw-2rem)] sm:w-[540px] h-[min(680px,calc(100vh-7rem))]'
+              : 'w-[calc(100vw-2rem)] sm:w-[390px] h-[min(540px,calc(100vh-7rem))]'
+          }`}
         >
-          <RotateCcw className="w-3.5 h-3.5" />
-          <span>Nova Conversa</span>
-        </button>
-      </div>
+          {/* Cabeçalho do Widget */}
+          <div className="bg-[#003366] text-white px-3.5 py-2.5 flex items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-8 h-8 rounded-full bg-[#002244] border border-[#2b5b8c] flex items-center justify-center shrink-0 relative">
+                <Bot className="w-4 h-4 text-[#99badd]" />
+                <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-[#003366]" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs font-bold tracking-wide truncate">
+                    Assistente Virtual
+                  </span>
+                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-mono bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 shrink-0">
+                    <Sparkles className="w-2.5 h-2.5" />
+                    IA
+                  </span>
+                </div>
+                <p className="text-[10px] text-[#b3c7dd] truncate">
+                  Reservas e disponibilidade em tempo real
+                </p>
+              </div>
+            </div>
 
-      {/* Sugestões Rápidas */}
-      <div className="px-4 py-2.5 bg-[#f8fafc] border-b border-[#e2e8f0] flex flex-wrap items-center gap-1.5">
-        <span className="text-[11px] font-bold text-[#003366] mr-1">Sugestões:</span>
-        {QUICK_PROMPTS.map((prompt) => (
-          <button
-            key={prompt}
-            type="button"
-            disabled={sending}
-            onClick={() => sendText(prompt)}
-            className="text-[11px] px-2.5 py-1 rounded-full bg-white hover:bg-[#e8eef5] text-[#003366] border border-[#cbd5e1] transition cursor-pointer disabled:opacity-50"
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={handleReset}
+                disabled={sending}
+                title="Nova conversa"
+                className="p-1.5 rounded hover:bg-[#002244] text-[#cce0f5] hover:text-white transition cursor-pointer disabled:opacity-50"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsExpanded((prev) => !prev)}
+                title={isExpanded ? 'Tamanho padrão' : 'Expandir janela'}
+                className="hidden sm:inline-flex p-1.5 rounded hover:bg-[#002244] text-[#cce0f5] hover:text-white transition cursor-pointer"
+              >
+                {isExpanded ? (
+                  <Minimize2 className="w-3.5 h-3.5" />
+                ) : (
+                  <Maximize2 className="w-3.5 h-3.5" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                title="Minimizar assistente"
+                className="p-1.5 rounded hover:bg-[#002244] text-[#cce0f5] hover:text-white transition cursor-pointer"
+              >
+                <Minus className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Atalhos Rápidos (visíveis no início da conversa) */}
+          {messages.length <= 2 && (
+            <div className="px-3 py-2 bg-[#f8fafc] border-b border-[#e2e8f0] flex flex-wrap gap-1.5 shrink-0">
+              {QUICK_PROMPTS.map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  disabled={sending}
+                  onClick={() => sendText(prompt)}
+                  className="text-[10px] px-2 py-1 rounded-full bg-white hover:bg-[#e8eef5] text-[#003366] border border-[#cbd5e1] transition cursor-pointer disabled:opacity-50 text-left"
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {errorBanner && (
+            <div className="mx-3 mt-2 bg-red-50 border-l-4 border-red-700 p-2 text-[11px] text-red-900 flex items-center gap-1.5 shrink-0">
+              <AlertCircle className="w-3.5 h-3.5 text-red-700 shrink-0" />
+              <span className="truncate">{errorBanner}</span>
+            </div>
+          )}
+
+          {/* Lista de Mensagens */}
+          <div className="flex-1 p-3 space-y-3 overflow-y-auto bg-[#f4f6f9]">
+            {messages.map((msg) => {
+              const isUser = msg.role === 'user';
+              return (
+                <div
+                  key={msg.id}
+                  className={`flex items-start gap-2 ${isUser ? 'flex-row-reverse' : 'flex-row'}`}
+                >
+                  <div
+                    className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 border ${
+                      isUser
+                        ? 'bg-[#003366] text-white border-[#002244]'
+                        : msg.error
+                        ? 'bg-red-100 text-red-700 border-red-300'
+                        : 'bg-white text-[#003366] border-[#cbd5e1]'
+                    }`}
+                  >
+                    {isUser ? <User className="w-3 h-3" /> : <Bot className="w-3 h-3" />}
+                  </div>
+
+                  <div className={`max-w-[84%] space-y-1 ${isUser ? 'items-end' : 'items-start'}`}>
+                    <div
+                      className={`rounded-xl px-3 py-2 text-xs leading-relaxed shadow-2xs break-words ${
+                        isUser
+                          ? 'bg-[#003366] text-white rounded-tr-xs'
+                          : msg.error
+                          ? 'bg-red-50 text-red-900 border border-red-200 rounded-tl-xs'
+                          : 'bg-white text-[#1e293b] border border-[#d8e0e8] rounded-tl-xs'
+                      }`}
+                    >
+                      <div>{renderFormattedText(msg.content)}</div>
+
+                      {msg.actionsExecuted && msg.actionsExecuted.length > 0 && (
+                        <div className="mt-2 pt-1.5 border-t border-emerald-200/70 flex flex-wrap gap-1">
+                          {msg.actionsExecuted.map((act, idx) => (
+                            <span
+                              key={idx}
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-300 text-[10px] font-bold"
+                            >
+                              <CheckCircle2 className="w-2.5 h-2.5" />
+                              {act}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <div
+                      className={`text-[9px] text-[#64748b] px-1 ${isUser ? 'text-right' : 'text-left'}`}
+                    >
+                      {msg.timestamp}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+
+            {sending && (
+              <div className="flex items-start gap-2">
+                <div className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 bg-white text-[#003366] border border-[#cbd5e1]">
+                  <Bot className="w-3 h-3" />
+                </div>
+                <div className="bg-white border border-[#d8e0e8] rounded-xl rounded-tl-xs px-3 py-2 text-xs text-[#475569] inline-flex items-center gap-2">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#003366]" />
+                  <span>Consultando sistema...</span>
+                </div>
+              </div>
+            )}
+
+            <div ref={messagesEndRef} />
+          </div>
+
+          {/* Barra de Envio */}
+          <form
+            onSubmit={handleSubmit}
+            className="p-2.5 bg-white border-t border-[#cbd5e1] flex items-end gap-2 shrink-0"
           >
-            {prompt}
-          </button>
-        ))}
-      </div>
-
-      {errorBanner && (
-        <div className="mx-4 mt-3 bg-red-50 border-l-4 border-red-700 p-2.5 text-xs text-red-900 flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 text-red-700 shrink-0" />
-          <span>{errorBanner}</span>
+            <textarea
+              rows={1}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={handleKeyDown}
+              disabled={sending}
+              placeholder="Pergunte sobre horários ou peça uma reserva..."
+              className="flex-1 resize-none border border-[#ced4da] rounded-lg px-2.5 py-2 text-xs text-[#1f2933] focus:outline-none focus:border-[#003366] disabled:bg-slate-50 max-h-24"
+            />
+            <button
+              type="submit"
+              disabled={sending || !input.trim()}
+              title="Enviar mensagem"
+              className="inline-flex items-center justify-center p-2 bg-[#003366] hover:bg-[#002244] disabled:opacity-50 text-white rounded-lg transition cursor-pointer shrink-0"
+            >
+              {sending ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Send className="w-4 h-4" />
+              )}
+            </button>
+          </form>
         </div>
       )}
 
-      {/* Área de Mensagens */}
-      <div className="p-4 space-y-4 overflow-y-auto bg-[#f4f6f9]" style={{ height: '440px' }}>
-        {messages.map((msg) => {
-          const isUser = msg.role === 'user';
-          return (
-            <div
-              key={msg.id}
-              className={`flex items-start gap-2.5 ${isUser ? 'flex-row-reverse' : 'flex-row'}`}
-            >
-              <div
-                className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 border ${
-                  isUser
-                    ? 'bg-[#003366] text-white border-[#002244]'
-                    : msg.error
-                    ? 'bg-red-100 text-red-700 border-red-300'
-                    : 'bg-white text-[#003366] border-[#cbd5e1]'
-                }`}
-              >
-                {isUser ? <User className="w-3.5 h-3.5" /> : <Bot className="w-3.5 h-3.5" />}
-              </div>
-
-              <div className={`max-w-[82%] space-y-1.5 ${isUser ? 'items-end' : 'items-start'}`}>
-                <div
-                  className={`rounded-xl px-3.5 py-2.5 text-xs leading-relaxed shadow-2xs ${
-                    isUser
-                      ? 'bg-[#003366] text-white rounded-tr-xs'
-                      : msg.error
-                      ? 'bg-red-50 text-red-900 border border-red-200 rounded-tl-xs'
-                      : 'bg-white text-[#1e293b] border border-[#d8e0e8] rounded-tl-xs'
-                  }`}
-                >
-                  <div>{renderFormattedText(msg.content)}</div>
-
-                  {msg.actionsExecuted && msg.actionsExecuted.length > 0 && (
-                    <div className="mt-2 pt-2 border-t border-emerald-200/70 flex flex-wrap gap-1.5">
-                      {msg.actionsExecuted.map((act, idx) => (
-                        <span
-                          key={idx}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-300 text-[10px] font-bold"
-                        >
-                          <CheckCircle2 className="w-3 h-3" />
-                          {act}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                <div
-                  className={`text-[10px] text-[#64748b] px-1 ${isUser ? 'text-right' : 'text-left'}`}
-                >
-                  {isUser ? 'Você' : 'Assistente Virtual'} • {msg.timestamp}
-                </div>
-              </div>
-            </div>
-          );
-        })}
-
-        {sending && (
-          <div className="flex items-start gap-2.5">
-            <div className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 bg-white text-[#003366] border border-[#cbd5e1]">
-              <Bot className="w-3.5 h-3.5" />
-            </div>
-            <div className="bg-white border border-[#d8e0e8] rounded-xl rounded-tl-xs px-3.5 py-2.5 text-xs text-[#475569] inline-flex items-center gap-2">
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#003366]" />
-              <span>Consultando ambientes e horários...</span>
-            </div>
-          </div>
-        )}
-
-        <div ref={messagesEndRef} />
-      </div>
-
-      {/* Campo de Envio */}
-      <form
-        onSubmit={handleSubmit}
-        className="p-3 bg-white border-t border-[#b8c2cc] flex items-end gap-2"
+      {/* Botão Flutuante (Launcher / Minimizado) */}
+      <button
+        type="button"
+        onClick={() => setIsOpen((prev) => !prev)}
+        className="group relative inline-flex items-center gap-2.5 bg-[#003366] hover:bg-[#002244] text-white px-4 py-3 rounded-full shadow-lg hover:shadow-xl border border-[#1a4978] transition-all cursor-pointer"
+        title={isOpen ? 'Minimizar Assistente Virtual' : 'Abrir Assistente Virtual'}
       >
-        <textarea
-          rows={2}
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={handleKeyDown}
-          disabled={sending}
-          placeholder="Ex: Quero reservar o Auditório amanhã das 14h às 16h para reunião..."
-          className="flex-1 resize-none border border-[#ced4da] rounded px-3 py-2 text-xs text-[#1f2933] focus:outline-none focus:border-[#003366] disabled:bg-slate-50"
-        />
-        <button
-          type="submit"
-          disabled={sending || !input.trim()}
-          className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-[#003366] hover:bg-[#002244] disabled:opacity-50 text-white font-bold rounded text-xs uppercase tracking-wider transition cursor-pointer shrink-0"
-        >
-          {sending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-          <span>Enviar</span>
-        </button>
-      </form>
+        <div className="relative flex items-center justify-center">
+          {isOpen ? (
+            <Minus className="w-5 h-5 text-[#99badd]" />
+          ) : (
+            <MessageSquare className="w-5 h-5 text-[#99badd] group-hover:scale-110 transition-transform" />
+          )}
+          <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-[#003366]" />
+        </div>
+        <span className="hidden sm:inline text-xs font-bold tracking-wide">
+          {isOpen ? 'Minimizar Chat' : 'Assistente Virtual'}
+        </span>
+        {hasUnread && !isOpen && (
+          <span className="absolute -top-1 -left-1 w-3 h-3 rounded-full bg-amber-400 border-2 border-white animate-pulse" />
+        )}
+      </button>
     </div>
   );
 };

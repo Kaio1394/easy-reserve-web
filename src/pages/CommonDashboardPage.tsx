@@ -26,7 +26,6 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { ChatbotAssistant } from '../components/ChatbotAssistant';
 import { EnvironmentRecommendationAssistant } from '../components/EnvironmentRecommendationAssistant';
 import { ReservationPlanner } from '../components/ReservationPlanner';
 import { UserProfileSettings } from '../components/UserProfileSettings';
@@ -270,6 +269,7 @@ export const CommonDashboardPage: React.FC = () => {
       activeTab={activeTab}
       onSelectTab={setActiveTab}
       showUsersTab={false}
+      onChatbotDataChanged={loadData}
     >
       {/* Cabeçalho do Portal */}
       <div className="mb-4 bg-white border border-[#b8c2cc] rounded px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -1238,15 +1238,6 @@ export const CommonDashboardPage: React.FC = () => {
       {/* ABA 5: CONFIGURAÇÕES DA CONTA & MEU PERFIL (MOD-07) */}
       {activeTab === 'settings' && (
         <UserProfileSettings />
-      )}
-
-      {/* ABA 6: ASSISTENTE VIRTUAL / CHATBOT IA (MOD-08) */}
-      {activeTab === 'chatbot' && (
-        <ChatbotAssistant
-          userName={user?.name}
-          workspaceName={user?.workspaceName}
-          onDataChanged={loadData}
-        />
       )}
     </SeiLayout>
   );
