@@ -22,12 +22,14 @@ import {
   Info,
   KeyRound,
   MonitorSpeaker,
+  QrCode,
   RefreshCw,
   Settings,
   Sliders,
   Sparkles,
   X,
 } from 'lucide-react';
+import { EnvironmentQrModal } from '../components/EnvironmentQrModal';
 import { EnvironmentRecommendationAssistant } from '../components/EnvironmentRecommendationAssistant';
 import { ReservationPlanner } from '../components/ReservationPlanner';
 import { UserProfileSettings } from '../components/UserProfileSettings';
@@ -56,6 +58,8 @@ export const CommonDashboardPage: React.FC = () => {
 
   // Modal de Informações Detalhadas do Ambiente (somente leitura)
   const [infoEnvId, setInfoEnvId] = useState<string | null>(null);
+  // Modal de QR Code da Porta do Ambiente
+  const [qrEnv, setQrEnv] = useState<EnvironmentGetDto | null>(null);
 
   // Modal de Informações Detalhadas da Reserva / Histórico
   const [selectedReservationInfo, setSelectedReservationInfo] = useState<
@@ -1141,6 +1145,15 @@ export const CommonDashboardPage: React.FC = () => {
                           </button>
                           <button
                             type="button"
+                            onClick={() => setQrEnv(env)}
+                            className="inline-flex items-center gap-1.5 bg-[#eef1f4] hover:bg-[#e2e8f0] text-[#003366] border border-[#b8c2cc] font-semibold px-2.5 py-1 rounded text-xs transition cursor-pointer"
+                            title="Ver QR Code da agenda do dia desta sala"
+                          >
+                            <QrCode className="w-3.5 h-3.5" />
+                            <span>QR Code</span>
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => {
                               setResvEnvId(env.id);
                               setActiveTab('reservations');
@@ -1277,6 +1290,12 @@ export const CommonDashboardPage: React.FC = () => {
       {activeTab === 'settings' && (
         <UserProfileSettings />
       )}
+
+      <EnvironmentQrModal
+        environment={qrEnv}
+        unitName={user?.workspaceName}
+        onClose={() => setQrEnv(null)}
+      />
     </SeiLayout>
   );
 };

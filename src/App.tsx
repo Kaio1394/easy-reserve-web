@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { AuthPage } from './pages/AuthPage';
 import { CommonDashboardPage } from './pages/CommonDashboardPage';
 import { ManagementDashboardPage } from './pages/ManagementDashboardPage';
+import { PublicRoomSchedulePage } from './pages/PublicRoomSchedulePage';
 
 /**
  * Redireciona automaticamente cada perfil para sua página correspondente:
@@ -70,6 +71,7 @@ export const App: React.FC = () => {
               </PublicRoute>
             }
           />
+          <Route path="/sala/:id" element={<PublicRoomSchedulePage />} />
           <Route path="/painel" element={<RoleHomeRedirect />} />
           <Route
             path="/portal"

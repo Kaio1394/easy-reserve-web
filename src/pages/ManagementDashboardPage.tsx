@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { EnvironmentQrModal } from '../components/EnvironmentQrModal';
 import { EnvironmentRecommendationAssistant } from '../components/EnvironmentRecommendationAssistant';
 import { OccupancyAnalyticsPanel } from '../components/OccupancyAnalyticsPanel';
 import { ReservationPlanner } from '../components/ReservationPlanner';
@@ -35,6 +36,7 @@ import {
   Lock,
   MonitorSpeaker,
   Plus,
+  QrCode,
   RefreshCw,
   Settings,
   Sliders,
@@ -68,6 +70,8 @@ export const ManagementDashboardPage: React.FC = () => {
 
   // Modal de Informações Detalhadas do Ambiente (com seus elementos e chaves)
   const [infoEnvId, setInfoEnvId] = useState<string | null>(null);
+  // Modal de QR Code da Porta do Ambiente
+  const [qrEnv, setQrEnv] = useState<EnvironmentGetDto | null>(null);
 
   // Modal de Informações Detalhadas da Reserva / Histórico
   const [selectedReservationInfo, setSelectedReservationInfo] = useState<
@@ -1621,6 +1625,15 @@ export const ManagementDashboardPage: React.FC = () => {
                               )}
                             </button>
                             <button
+                              type="button"
+                              onClick={() => setQrEnv(env)}
+                              className="inline-flex items-center gap-1 bg-[#eef1f4] hover:bg-[#e2e8f0] text-[#003366] border border-[#b8c2cc] font-semibold px-2.5 py-1 rounded text-xs transition cursor-pointer"
+                              title="Gerar placa QR Code com agenda do dia desta sala"
+                            >
+                              <QrCode className="w-3.5 h-3.5" />
+                              <span>QR Code</span>
+                            </button>
+                            <button
                               onClick={() => startEditEnvironment(env)}
                               className="inline-flex items-center gap-1 text-[#003366] hover:underline font-semibold px-2 py-1 rounded hover:bg-[#eef1f4] cursor-pointer"
                             >
@@ -2385,6 +2398,12 @@ export const ManagementDashboardPage: React.FC = () => {
       {activeTab === 'settings' && (
         <UserProfileSettings />
       )}
+
+      <EnvironmentQrModal
+        environment={qrEnv}
+        unitName={user?.workspaceName}
+        onClose={() => setQrEnv(null)}
+      />
     </SeiLayout>
   );
 };

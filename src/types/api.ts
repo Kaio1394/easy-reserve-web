@@ -355,3 +355,27 @@ export interface ChatbotStatusDto {
   enabled: boolean;
   model: string;
 }
+
+export interface PublicReservationSlotDto {
+  startTime: string;
+  endTime: string;
+  purpose: string;
+  responsibleName: string;
+  ongoingNow: boolean;
+  finished: boolean;
+}
+
+export interface PublicEnvironmentTodayDto {
+  environmentId: string;
+  environmentName: string;
+  description?: string | null;
+  capacity?: number | null;
+  workspaceName: string;
+  date: string;
+  currentTime: string;
+  occupiedNow: boolean;
+  currentStatusLabel: string;
+  nextStatusDetail: string;
+  operationalResources: string[];
+  todayReservations: PublicReservationSlotDto[];
+}

@@ -20,6 +20,7 @@ import type {
   ModuleCreateDto,
   ModuleGetDto,
   ModuleUpdateDto,
+  PublicEnvironmentTodayDto,
   RegisterRequestDto,
   RegisterResponseDto,
   ReservationCreateDto,
@@ -270,5 +271,18 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(payload),
       }),
+  },
+
+  publicEnvironments: {
+    getTodaySchedule: async (environmentId: string): Promise<PublicEnvironmentTodayDto> => {
+      const response = await fetch(`${API_BASE_URL}/public/environments/${environmentId}/today`, {
+        headers: { 'Content-Type': 'application/json' },
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(data?.message || `Ambiente não encontrado (HTTP ${response.status})`);
+      }
+      return data as PublicEnvironmentTodayDto;
+    },
   },
 };
