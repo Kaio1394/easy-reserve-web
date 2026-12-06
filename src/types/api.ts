@@ -1,4 +1,4 @@
-export type Role = 'ADMIN' | 'OWNER' | 'COMMON';
+export type Role = 'SUPER_ADMIN' | 'ADMIN' | 'OWNER' | 'COMMON';
 
 export interface ErrorResponse {
   httpCode: number;
@@ -378,4 +378,81 @@ export interface PublicEnvironmentTodayDto {
   nextStatusDetail: string;
   operationalResources: string[];
   todayReservations: PublicReservationSlotDto[];
+}
+
+export type BugReportCategory = 'BUG' | 'UI' | 'PERFORMANCE' | 'SUGGESTION' | 'OTHER';
+export type BugReportSeverity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+export type BugReportStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED';
+
+export interface BugReportCreateDto {
+  title: string;
+  category: BugReportCategory;
+  severity: BugReportSeverity;
+  description: string;
+  pageUrl?: string;
+}
+
+export interface BugReportUpdateDto {
+  status?: BugReportStatus;
+  adminNotes?: string;
+}
+
+export interface BugReportGetDto {
+  id: string;
+  workspaceId: string;
+  workspaceName?: string;
+  workspaceSlug?: string;
+  userId: string;
+  userName?: string;
+  userEmail?: string;
+  title: string;
+  category: string;
+  severity: string;
+  description: string;
+  pageUrl?: string | null;
+  status: string;
+  adminNotes?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminWorkspaceSummaryDto {
+  id: string;
+  name: string;
+  slug: string;
+  active: boolean;
+  createdAt: string;
+  userCount: number;
+  activeUserCount: number;
+  environmentCount: number;
+  keyCount: number;
+  resourceCount: number;
+  activeReservations: number;
+  totalReservations: number;
+  openBugs: number;
+}
+
+export interface AdminOverviewDto {
+  totalWorkspaces: number;
+  activeWorkspaces: number;
+  inactiveWorkspaces: number;
+  totalUsers: number;
+  activeUsers: number;
+  ownersCount: number;
+  adminsCount: number;
+  commonUsersCount: number;
+  totalEnvironments: number;
+  totalKeys: number;
+  totalResources: number;
+  totalReservations: number;
+  activeReservations: number;
+  completedReservations: number;
+  cancelledReservations: number;
+  reservationsLast7Days: number;
+  reservationsLast30Days: number;
+  totalBugReports: number;
+  openBugReports: number;
+  inProgressBugReports: number;
+  resolvedBugReports: number;
+  workspaces: AdminWorkspaceSummaryDto[];
 }

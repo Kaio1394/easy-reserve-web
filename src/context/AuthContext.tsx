@@ -71,7 +71,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [token, user, workspace]);
 
   useEffect(() => {
-    if (token && user) {
+    if (token && user && user.role !== 'SUPER_ADMIN') {
       api.workspaceModules
         .findAll()
         .then((list) => {
@@ -106,13 +106,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     }
 
-    try {
-      const wmList = await api.workspaceModules.findAll();
-      const filtered = wmList.filter((wm) => wm.workspaceId === res.user.workspaceId);
-      setWorkspaceModules(filtered);
-      localStorage.setItem('sigea_workspace_modules', JSON.stringify(filtered));
-    } catch {
-      // ignora caso falhe
+    if (res.user.role !== 'SUPER_ADMIN') {
+      try {
+        const wmList = await api.workspaceModules.findAll();
+        const filtered = wmList.filter((wm) => wm.workspaceId === res.user.workspaceId);
+        setWorkspaceModules(filtered);
+        localStorage.setItem('sigea_workspace_modules', JSON.stringify(filtered));
+      } catch {
+        // ignora caso falhe
+      }
     }
   };
 
@@ -125,13 +127,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(res.user);
     setWorkspace(res.workspace);
 
-    try {
-      const wmList = await api.workspaceModules.findAll();
-      const filtered = wmList.filter((wm) => wm.workspaceId === res.user.workspaceId);
-      setWorkspaceModules(filtered);
-      localStorage.setItem('sigea_workspace_modules', JSON.stringify(filtered));
-    } catch {
-      // ignora caso falhe
+    if (res.user.role !== 'SUPER_ADMIN') {
+      try {
+        const wmList = await api.workspaceModules.findAll();
+        const filtered = wmList.filter((wm) => wm.workspaceId === res.user.workspaceId);
+        setWorkspaceModules(filtered);
+        localStorage.setItem('sigea_workspace_modules', JSON.stringify(filtered));
+      } catch {
+        // ignora caso falhe
+      }
     }
   };
 

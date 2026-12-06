@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { BugReportModal } from './BugReportModal';
 import { ChatbotAssistant } from './ChatbotAssistant';
 import { ReservaFacilLogo } from './ReservaFacilLogo';
 import { useAuth } from '../context/AuthContext';
 import { APP_VERSION } from '../version';
 import {
+  Bug,
   Building2,
   CalendarCheck,
   History,
@@ -41,6 +43,7 @@ export const SeiLayout: React.FC<SeiLayoutProps> = ({
   children,
 }) => {
   const { user, workspace, workspaceModules, logout } = useAuth();
+  const [bugModalOpen, setBugModalOpen] = useState(false);
 
   const unitName = workspace?.name || user?.workspaceName || 'Unidade Vinculada';
 
@@ -164,6 +167,16 @@ export const SeiLayout: React.FC<SeiLayoutProps> = ({
             </button>
 
             <button
+              type="button"
+              onClick={() => setBugModalOpen(true)}
+              title="Reportar um problema ou bug para o suporte"
+              className="flex items-center gap-1.5 bg-white/10 hover:bg-amber-500/25 text-amber-100 border border-amber-300/30 px-2.5 py-1.5 rounded text-xs font-semibold transition cursor-pointer"
+            >
+              <Bug className="w-3.5 h-3.5 text-amber-300" />
+              <span className="hidden md:inline">Reportar Bug</span>
+            </button>
+
+            <button
               onClick={logout}
               title="Encerrar Sessão"
               className="flex items-center gap-1.5 bg-[#002244] hover:bg-red-900/80 text-white border border-white/15 px-3 py-1.5 rounded text-xs font-semibold transition cursor-pointer"
@@ -274,6 +287,8 @@ export const SeiLayout: React.FC<SeiLayoutProps> = ({
           onDataChanged={onChatbotDataChanged}
         />
       )}
+      {/* Modal de Reporte de Bugs */}
+      <BugReportModal open={bugModalOpen} onClose={() => setBugModalOpen(false)} />
     </div>
   );
 };

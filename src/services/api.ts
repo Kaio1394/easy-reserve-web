@@ -1,5 +1,10 @@
 import type {
+  AdminOverviewDto,
+  AdminWorkspaceSummaryDto,
   AuthMessageResponseDto,
+  BugReportCreateDto,
+  BugReportGetDto,
+  BugReportUpdateDto,
   ChatbotStatusDto,
   ChatRequestDto,
   ChatResponseDto,
@@ -284,5 +289,35 @@ export const api = {
       }
       return data as PublicEnvironmentTodayDto;
     },
+  },
+
+  bugReports: {
+    create: (payload: BugReportCreateDto) =>
+      request<BugReportGetDto>('/bug-reports', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    findMine: () => request<BugReportGetDto[]>('/bug-reports/mine'),
+  },
+
+  admin: {
+    getOverview: () => request<AdminOverviewDto>('/admin/overview'),
+    getAllUsers: () => request<UserGetDto[]>('/admin/users'),
+    updateWorkspaceStatus: (id: string, active: boolean) =>
+      request<AdminWorkspaceSummaryDto>(`/admin/workspaces/${id}/status`, {
+        method: 'PUT',
+        body: JSON.stringify({ active }),
+      }),
+    updateUserStatus: (id: string, active: boolean) =>
+      request<UserGetDto>(`/admin/users/${id}/status`, {
+        method: 'PUT',
+        body: JSON.stringify({ active }),
+      }),
+    getBugReports: () => request<BugReportGetDto[]>('/admin/bugs'),
+    updateBugReport: (id: string, payload: BugReportUpdateDto) =>
+      request<BugReportGetDto>(`/admin/bugs/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      }),
   },
 };

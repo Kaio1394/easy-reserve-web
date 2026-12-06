@@ -5,16 +5,21 @@ import { AuthPage } from './pages/AuthPage';
 import { CommonDashboardPage } from './pages/CommonDashboardPage';
 import { ManagementDashboardPage } from './pages/ManagementDashboardPage';
 import { PublicRoomSchedulePage } from './pages/PublicRoomSchedulePage';
+import { SuperAdminDashboardPage } from './pages/SuperAdminDashboardPage';
 
 /**
  * Redireciona automaticamente cada perfil para sua página correspondente:
- * - COMMON -> /portal (CommonDashboardPage - somente visualização / reserva futura)
- * - ADMIN / OWNER -> /gestao (ManagementDashboardPage - painel administrativo)
+ * - SUPER_ADMIN -> /admin (SuperAdminDashboardPage - painel global da plataforma)
+ * - COMMON -> /portal (CommonDashboardPage - visualização e reservas)
+ * - ADMIN / OWNER -> /gestao (ManagementDashboardPage - painel do workspace)
  */
 const RoleHomeRedirect: React.FC = () => {
   const { isAuthenticated, user } = useAuth();
   if (!isAuthenticated || !user) {
     return <Navigate to="/login" replace />;
+  }
+  if (user.role === 'SUPER_ADMIN') {
+    return <Navigate to="/admin" replace />;
   }
   return user.role === 'COMMON' ? (
     <Navigate to="/portal" replace />
@@ -23,10 +28,24 @@ const RoleHomeRedirect: React.FC = () => {
   );
 };
 
+const SuperAdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { isAuthenticated, user } = useAuth();
+  if (!isAuthenticated || !user) {
+    return <Navigate to="/login" replace />;
+  }
+  if (user.role !== 'SUPER_ADMIN') {
+    return <Navigate to="/painel" replace />;
+  }
+  return <>{children}</>;
+};
+
 const CommonRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isAuthenticated, user } = useAuth();
   if (!isAuthenticated || !user) {
     return <Navigate to="/login" replace />;
+  }
+  if (user.role === 'SUPER_ADMIN') {
+    return <Navigate to="/admin" replace />;
   }
   if (user.role !== 'COMMON') {
     return <Navigate to="/gestao" replace />;
@@ -38,6 +57,9 @@ const ManagementRoute: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const { isAuthenticated, user } = useAuth();
   if (!isAuthenticated || !user) {
     return <Navigate to="/login" replace />;
+  }
+  if (user.role === 'SUPER_ADMIN') {
+    return <Navigate to="/admin" replace />;
   }
   if (user.role === 'COMMON') {
     return <Navigate to="/portal" replace />;
@@ -87,6 +109,14 @@ export const App: React.FC = () => {
               <ManagementRoute>
                 <ManagementDashboardPage />
               </ManagementRoute>
+            }
+          />
+          <Route
+            path="/admin"
+            element={
+              <SuperAdminRoute>
+                <SuperAdminDashboardPage />
+              </SuperAdminRoute>
             }
           />
           <Route path="*" element={<Navigate to="/painel" replace />} />
