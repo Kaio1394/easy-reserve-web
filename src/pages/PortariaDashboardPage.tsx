@@ -137,9 +137,12 @@ export const PortariaDashboardPage: React.FC = () => {
       if (!cleaned) return;
       setError(null);
 
-      // Aceita formato "RESERVA_FACIL_KEY:<uuid>", UUID puro ou código da chave (ex.: CH-101)
+      // Aceita URL ".../chave/<uuid>", "RESERVA_FACIL_KEY:<uuid>", UUID puro ou código da chave (ex.: CH-101)
       let targetKeyId: string | null = null;
-      if (cleaned.startsWith('RESERVA_FACIL_KEY:')) {
+      const urlMatch = cleaned.match(/\/chave\/([0-9a-f-]{36})/i);
+      if (urlMatch) {
+        targetKeyId = urlMatch[1];
+      } else if (cleaned.startsWith('RESERVA_FACIL_KEY:')) {
         targetKeyId = cleaned.replace('RESERVA_FACIL_KEY:', '').trim();
       } else {
         const matched = keys.find(

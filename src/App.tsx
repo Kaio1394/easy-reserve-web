@@ -1,8 +1,9 @@
 import React from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AuthPage } from './pages/AuthPage';
 import { CommonDashboardPage } from './pages/CommonDashboardPage';
+import { KeyCheckInPage } from './pages/KeyCheckInPage';
 import { ManagementDashboardPage } from './pages/ManagementDashboardPage';
 import { PortariaDashboardPage } from './pages/PortariaDashboardPage';
 import { PublicRoomSchedulePage } from './pages/PublicRoomSchedulePage';
@@ -89,9 +90,31 @@ const ManagementRoute: React.FC<{ children: React.ReactNode }> = ({ children }) 
   return <>{children}</>;
 };
 
+const AuthenticatedKeyRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { isAuthenticated, user } = useAuth();
+  const location = useLocation();
+  if (!isAuthenticated || !user) {
+    const redirect = encodeURIComponent(location.pathname + location.search);
+    return <Navigate to={`/login?redirect=${redirect}`} replace />;
+  }
+  if (user.role === 'SUPER_ADMIN') {
+    return <Navigate to="/admin" replace />;
+  }
+  return <>{children}</>;
+};
+
 const PublicRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isAuthenticated } = useAuth();
-  return isAuthenticated ? <Navigate to="/painel" replace /> : <>{children}</>;
+  const location = useLocation();
+  if (isAuthenticated) {
+    const params = new URLSearchParams(location.search);
+    const redirect = params.get('redirect');
+    if (redirect && redirect.startsWith('/') && !redirect.startsWith('//')) {
+      return <Navigate to={redirect} replace />;
+    }
+    return <Navigate to="/painel" replace />;
+  }
+  return <>{children}</>;
 };
 
 export const App: React.FC = () => {
@@ -116,6 +139,14 @@ export const App: React.FC = () => {
             }
           />
           <Route path="/sala/:id" element={<PublicRoomSchedulePage />} />
+          <Route
+            path="/chave/:id"
+            element={
+              <AuthenticatedKeyRoute>
+                <KeyCheckInPage />
+              </AuthenticatedKeyRoute>
+            }
+          />
           <Route path="/painel" element={<RoleHomeRedirect />} />
           <Route
             path="/portal"

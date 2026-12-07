@@ -180,7 +180,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
         login: loginIdentifier.trim(),
         password: loginPassword,
       });
-      navigate('/painel');
+      const redirectTo = searchParams.get('redirect');
+      if (redirectTo && redirectTo.startsWith('/') && !redirectTo.startsWith('//')) {
+        navigate(redirectTo, { replace: true });
+      } else {
+        navigate('/painel');
+      }
     } catch (err: any) {
       setError(err.message || 'Falha na autenticação. Verifique suas credenciais.');
     } finally {
