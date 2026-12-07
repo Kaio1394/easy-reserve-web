@@ -1,4 +1,17 @@
-export type Role = 'SUPER_ADMIN' | 'ADMIN' | 'OWNER' | 'COMMON';
+export type Role = 'SUPER_ADMIN' | 'ADMIN' | 'OWNER' | 'PORTARIA' | 'COMMON';
+
+export type KeyControlMode = 'AUTOMATIC' | 'RECEPTION';
+export type KeyCustodyStatus =
+  | 'AUTOMATIC'
+  | 'PENDING_PICKUP'
+  | 'PICKED_UP'
+  | 'RETURNED'
+  | 'OVERDUE';
+
+export interface WorkspaceKeySettingsDto {
+  keyControlMode?: KeyControlMode;
+  requirePickupPin?: boolean;
+}
 
 export interface ErrorResponse {
   httpCode: number;
@@ -11,6 +24,8 @@ export interface WorkspaceGetDto {
   name: string;
   slug: string;
   active: boolean;
+  keyControlMode?: KeyControlMode;
+  requirePickupPin?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -281,9 +296,27 @@ export interface ReservationGetDto {
   startTime: string;
   endTime?: string | null;
   status: ReservationStatus;
+  keyCustodyStatus?: KeyCustodyStatus;
+  pickupPin?: string | null;
+  pickedUpAt?: string | null;
+  pickedUpByName?: string | null;
+  returnedAt?: string | null;
+  returnedByName?: string | null;
   active: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface KeyScanResponseDto {
+  keyId: string;
+  keyCode: string;
+  environmentId: string;
+  environmentName: string;
+  keyAvailable: boolean;
+  keyControlMode: KeyControlMode;
+  requirePickupPin: boolean;
+  activeCustodyReservation?: ReservationGetDto | null;
+  pendingPickupReservations: ReservationGetDto[];
 }
 
 export interface ReservationCreateDto {
@@ -421,6 +454,8 @@ export interface AdminWorkspaceSummaryDto {
   name: string;
   slug: string;
   active: boolean;
+  keyControlMode: KeyControlMode;
+  requirePickupPin: boolean;
   createdAt: string;
   userCount: number;
   activeUserCount: number;

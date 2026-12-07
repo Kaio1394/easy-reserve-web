@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { EnvironmentQrModal } from '../components/EnvironmentQrModal';
+import { KeyQrModal } from '../components/KeyQrModal';
 import { EnvironmentRecommendationAssistant } from '../components/EnvironmentRecommendationAssistant';
 import { OccupancyAnalyticsPanel } from '../components/OccupancyAnalyticsPanel';
 import { ReservationPlanner } from '../components/ReservationPlanner';
@@ -52,22 +54,28 @@ import {
  * - OWNER: pode tudo (Ambientes, Elementos/Recursos, Chaves e também adicionar, editar e excluir Usuários).
  */
 export const ManagementDashboardPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, workspace, refreshWorkspace } = useAuth();
+  const navigate = useNavigate();
   const isOwner = user?.role === 'OWNER';
   const isAdminOrOwner = user?.role === 'OWNER' || user?.role === 'ADMIN';
+  const isReceptionMode = workspace?.keyControlMode === 'RECEPTION';
+  const requirePin = Boolean(workspace?.requirePickupPin);
+
+  const [qrKeyItem, setQrKeyItem] = useState<KeyGetDto | null>(null);
+  const [updatingKeySettings, setUpdatingKeySettings] = useState(false);
 
   const canManageTargetUser = (target: UserGetDto) => {
     if (!user) return false;
     if (isOwner) {
       return target.role !== 'OWNER' || target.id === user.id;
     }
-    return user.role === 'ADMIN' && target.role === 'COMMON';
+    return user.role === 'ADMIN' && (target.role === 'COMMON' || target.role === 'PORTARIA');
   };
 
   const canDeleteTargetUser = (target: UserGetDto) => {
     if (!user || target.id === user.id || target.role === 'OWNER') return false;
     if (isOwner) return true;
-    return user.role === 'ADMIN' && target.role === 'COMMON';
+    return user.role === 'ADMIN' && (target.role === 'COMMON' || target.role === 'PORTARIA');
   };
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
@@ -512,8 +520,42 @@ export const ManagementDashboardPage: React.FC = () => {
     }
   };
 
-  // Verifica se uma chave está EM USO no momento exato (sincronizado com o backend: fallback de +1h se endTime for nulo)
+  const handleToggleWorkspaceKeySettings = async (
+    nextMode: 'AUTOMATIC' | 'RECEPTION',
+    nextPin: boolean
+  ) => {
+    if (!isOwner) return;
+    setUpdatingKeySettings(true);
+    setError(null);
+    try {
+      await api.workspaces.updateKeySettings({
+        keyControlMode: nextMode,
+        requirePickupPin: nextPin,
+      });
+      await refreshWorkspace();
+      showSuccess(
+        `Configuração de chaves atualizada: ${
+          nextMode === 'RECEPTION' ? 'Modo Portaria (QR)' : 'Modo Automático'
+        } • PIN ${nextPin ? 'LIGADO' : 'DESLIGADO'}.`
+      );
+      await loadAllData();
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setUpdatingKeySettings(false);
+    }
+  };
+
+  // Verifica se uma chave está EM USO no momento exato (respeita Modo Portaria vs Modo Automático)
   const isKeyInUseNow = (keyId: string) => {
+    if (isReceptionMode) {
+      return reservations.some(
+        (rv) =>
+          rv.keyId === keyId &&
+          rv.status === 'ACTIVE' &&
+          (rv.keyCustodyStatus === 'PICKED_UP' || rv.keyCustodyStatus === 'OVERDUE')
+      );
+    }
     const now = new Date();
     return reservations.some((rv) => {
       if (rv.keyId !== keyId || rv.status !== 'ACTIVE') return false;
@@ -605,12 +647,16 @@ export const ManagementDashboardPage: React.FC = () => {
     }
   };
 
-  // --- Handlers Usuários (OWNER: COMMON/ADMIN; ADMIN: somente COMMON) ---
+  // --- Handlers Usuários (OWNER: COMMON/PORTARIA/ADMIN; ADMIN: COMMON/PORTARIA) ---
   const handleSaveUser = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !isAdminOrOwner) return;
     setError(null);
-    const effectiveRole: Role = isOwner ? newRole : 'COMMON';
+    const effectiveRole: Role = isOwner
+      ? newRole
+      : newRole === 'PORTARIA'
+      ? 'PORTARIA'
+      : 'COMMON';
     try {
       if (editingUserId) {
         await api.users.update({
@@ -1852,10 +1898,71 @@ export const ManagementDashboardPage: React.FC = () => {
           </div>
 
           <div className="bg-white border border-[#b8c2cc] rounded overflow-hidden">
-            <div className="bg-[#f8f9fa] px-4 py-2.5 border-b border-[#b8c2cc] flex items-center justify-between">
-              <span className="text-xs font-bold text-[#003366] uppercase">
-                Claviculário da Portaria ({keys.length})
-              </span>
+            <div className="bg-[#f8f9fa] px-4 py-2.5 border-b border-[#b8c2cc] flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-bold text-[#003366] uppercase">
+                  Claviculário da Portaria ({keys.length})
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded border text-[10px] font-bold ${
+                    isReceptionMode
+                      ? 'bg-teal-50 text-teal-800 border-teal-200'
+                      : 'bg-slate-100 text-slate-600 border-slate-200'
+                  }`}
+                >
+                  {isReceptionMode ? 'Modo Portaria (QR)' : 'Modo Automático'}
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded border text-[10px] font-bold ${
+                    requirePin
+                      ? 'bg-amber-50 text-amber-800 border-amber-200'
+                      : 'bg-white text-slate-500 border-slate-200'
+                  }`}
+                >
+                  PIN: {requirePin ? 'ON' : 'OFF'}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {isOwner && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={updatingKeySettings}
+                      onClick={() =>
+                        handleToggleWorkspaceKeySettings(
+                          isReceptionMode ? 'AUTOMATIC' : 'RECEPTION',
+                          requirePin
+                        )
+                      }
+                      className="px-2.5 py-1 rounded border border-[#b8c2cc] bg-white hover:bg-slate-50 text-[11px] font-bold text-[#003366] cursor-pointer"
+                    >
+                      {isReceptionMode ? 'Mudar para Automático' : 'Ativar Modo Portaria'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={updatingKeySettings}
+                      onClick={() =>
+                        handleToggleWorkspaceKeySettings(
+                          isReceptionMode ? 'RECEPTION' : 'AUTOMATIC',
+                          !requirePin
+                        )
+                      }
+                      className="px-2.5 py-1 rounded border border-amber-300 bg-amber-50 hover:bg-amber-100 text-[11px] font-bold text-amber-900 cursor-pointer"
+                    >
+                      {requirePin ? 'Desligar PIN' : 'Ligar PIN'}
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={() => navigate('/portaria')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-[#003366] hover:bg-[#002244] text-white text-[11px] font-bold cursor-pointer"
+                >
+                  <QrCode className="w-3.5 h-3.5" />
+                  <span>Abrir Balcão da Portaria</span>
+                </button>
+              </div>
             </div>
 
             <div className="overflow-x-auto">
@@ -1896,9 +2003,15 @@ export const ManagementDashboardPage: React.FC = () => {
                           </span>
                         </td>
                         <td className="py-2.5 px-3 text-right space-x-2">
-                          <span className="text-[11px] text-[#6c757d] mr-1">
-                            Automático via reservas
-                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setQrKeyItem(k)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[#b8c2cc] text-[#003366] hover:bg-[#eef4fb] text-[11px] font-bold cursor-pointer"
+                            title="Gerar Etiqueta QR Code da Chave"
+                          >
+                            <QrCode className="w-3.5 h-3.5" />
+                            <span>QR Code</span>
+                          </button>
                           <button
                             onClick={() => handleDeleteKey(k.id)}
                             className="inline-flex items-center text-red-700 hover:text-red-900 px-2 py-1 rounded hover:bg-red-50 cursor-pointer"
@@ -2292,12 +2405,13 @@ export const ManagementDashboardPage: React.FC = () => {
                       className="flex-1 min-w-[160px] border border-[#ced4da] rounded px-3 py-1.5 text-xs focus:outline-none focus:border-[#003366]"
                     />
                     <select
-                      value={isOwner ? newRole : 'COMMON'}
-                      disabled={!isOwner || (editingUserId !== null && newRole === 'OWNER')}
+                      value={isOwner ? newRole : newRole === 'PORTARIA' ? 'PORTARIA' : 'COMMON'}
+                      disabled={editingUserId !== null && newRole === 'OWNER'}
                       onChange={(e) => setNewRole(e.target.value as Role)}
                       className="border border-[#ced4da] rounded px-3 py-1.5 text-xs bg-white font-mono focus:outline-none focus:border-[#003366] disabled:bg-slate-100 disabled:text-slate-600"
                     >
                       <option value="COMMON">COMMON (Usuário / Consulta)</option>
+                      <option value="PORTARIA">PORTARIA (Balcão de Chaves / QR)</option>
                       {isOwner && (
                         <option value="ADMIN">ADMIN (Administrador de Espaços/Chaves)</option>
                       )}
@@ -2410,6 +2524,13 @@ export const ManagementDashboardPage: React.FC = () => {
         environment={qrEnv}
         unitName={user?.workspaceName}
         onClose={() => setQrEnv(null)}
+      />
+
+      <KeyQrModal
+        keyItem={qrKeyItem}
+        environmentName={qrKeyItem ? getEnvName(qrKeyItem.environmentId) : ''}
+        workspaceName={workspace?.name || user?.workspaceName || 'Unidade'}
+        onClose={() => setQrKeyItem(null)}
       />
     </SeiLayout>
   );

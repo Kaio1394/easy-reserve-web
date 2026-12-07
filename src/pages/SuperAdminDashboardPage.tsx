@@ -64,6 +64,8 @@ function roleLabel(role: string) {
       return 'Proprietário';
     case 'ADMIN':
       return 'Administrador';
+    case 'PORTARIA':
+      return 'Portaria';
     default:
       return 'Usuário';
   }
@@ -77,6 +79,8 @@ function roleBadgeStyle(role: string) {
       return 'bg-amber-100 text-amber-800 border-amber-200';
     case 'ADMIN':
       return 'bg-sky-100 text-sky-800 border-sky-200';
+    case 'PORTARIA':
+      return 'bg-teal-100 text-teal-800 border-teal-200';
     default:
       return 'bg-slate-100 text-slate-700 border-slate-200';
   }
@@ -209,6 +213,32 @@ export const SuperAdminDashboardPage: React.FC = () => {
       await loadAll();
     } catch (err: any) {
       setError(err?.message || 'Erro ao atualizar status do workspace.');
+    } finally {
+      setUpdatingWsId(null);
+    }
+  };
+
+  const handleUpdateWorkspaceKeySettings = async (
+    workspaceId: string,
+    workspaceName: string,
+    nextMode: 'AUTOMATIC' | 'RECEPTION',
+    nextPin: boolean
+  ) => {
+    setUpdatingWsId(workspaceId);
+    setError(null);
+    try {
+      await api.admin.updateWorkspaceKeySettings(workspaceId, {
+        keyControlMode: nextMode,
+        requirePickupPin: nextPin,
+      });
+      showNotice(
+        `Configuração de chaves de "${workspaceName}" atualizada: ${
+          nextMode === 'RECEPTION' ? 'Modo Portaria (QR)' : 'Modo Automático'
+        } • PIN ${nextPin ? 'LIGADO' : 'DESLIGADO'}.`
+      );
+      await loadAll();
+    } catch (err: any) {
+      setError(err?.message || 'Erro ao atualizar configuração de chaves do workspace.');
     } finally {
       setUpdatingWsId(null);
     }
@@ -789,8 +819,8 @@ export const SuperAdminDashboardPage: React.FC = () => {
                         <th className="py-2.5 px-3 font-bold text-center">Ambientes</th>
                         <th className="py-2.5 px-3 font-bold text-center">Chaves</th>
                         <th className="py-2.5 px-3 font-bold text-center">Reservas</th>
-                        <th className="py-2.5 px-3 font-bold text-center">Bugs Abertos</th>
-                        <th className="py-2.5 px-3 font-bold">Criado em</th>
+                        <th className="py-2.5 px-3 font-bold text-center">Bugs</th>
+                        <th className="py-2.5 px-3 font-bold">Controle de Chaves & PIN</th>
                         <th className="py-2.5 px-3 font-bold">Status</th>
                         <th className="py-2.5 px-4 font-bold text-right">Ações</th>
                       </tr>
@@ -803,11 +833,16 @@ export const SuperAdminDashboardPage: React.FC = () => {
                           </td>
                         </tr>
                       ) : (
-                        filteredWorkspaces.map((ws) => (
+                        filteredWorkspaces.map((ws) => {
+                          const isReception = ws.keyControlMode === 'RECEPTION';
+                          const pinOn = Boolean(ws.requirePickupPin);
+                          return (
                           <tr key={ws.id} className="hover:bg-slate-50/80">
                             <td className="py-3 px-4">
                               <p className="font-bold text-slate-800">{ws.name}</p>
-                              <p className="text-[11px] font-mono text-slate-500">{ws.slug}</p>
+                              <p className="text-[11px] font-mono text-slate-500">
+                                {ws.slug} • {formatDate(ws.createdAt)}
+                              </p>
                             </td>
                             <td className="py-3 px-3 text-center">
                               <span className="font-bold text-slate-800">{ws.activeUserCount}</span>
@@ -836,7 +871,50 @@ export const SuperAdminDashboardPage: React.FC = () => {
                                 <span className="text-slate-400">0</span>
                               )}
                             </td>
-                            <td className="py-3 px-3 text-slate-600">{formatDate(ws.createdAt)}</td>
+                            <td className="py-3 px-3">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={updatingWsId === ws.id}
+                                  onClick={() =>
+                                    handleUpdateWorkspaceKeySettings(
+                                      ws.id,
+                                      ws.name,
+                                      isReception ? 'AUTOMATIC' : 'RECEPTION',
+                                      pinOn
+                                    )
+                                  }
+                                  title="Alternar entre Modo Automático e Modo Portaria (QR Code)"
+                                  className={`px-2 py-1 rounded border text-[11px] font-bold transition cursor-pointer disabled:opacity-50 ${
+                                    isReception
+                                      ? 'bg-teal-50 text-teal-800 border-teal-300 hover:bg-teal-100'
+                                      : 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200'
+                                  }`}
+                                >
+                                  {isReception ? 'Portaria (QR)' : 'Automático'}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={updatingWsId === ws.id}
+                                  onClick={() =>
+                                    handleUpdateWorkspaceKeySettings(
+                                      ws.id,
+                                      ws.name,
+                                      isReception ? 'RECEPTION' : 'AUTOMATIC',
+                                      !pinOn
+                                    )
+                                  }
+                                  title="Ligar ou desligar a exigência de PIN de 4 dígitos na retirada"
+                                  className={`px-2 py-1 rounded border text-[11px] font-bold transition cursor-pointer disabled:opacity-50 ${
+                                    pinOn
+                                      ? 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100'
+                                      : 'bg-white text-slate-500 border-slate-300 hover:bg-slate-100'
+                                  }`}
+                                >
+                                  PIN: {pinOn ? 'ON' : 'OFF'}
+                                </button>
+                              </div>
+                            </td>
                             <td className="py-3 px-3">
                               <span
                                 className={`inline-flex items-center px-2 py-0.5 rounded border text-[11px] font-bold ${
@@ -864,7 +942,8 @@ export const SuperAdminDashboardPage: React.FC = () => {
                               </button>
                             </td>
                           </tr>
-                        ))
+                          );
+                        })
                       )}
                     </tbody>
                   </table>
@@ -918,6 +997,7 @@ export const SuperAdminDashboardPage: React.FC = () => {
                       <option value="ALL">Todos os perfis</option>
                       <option value="OWNER">Proprietário</option>
                       <option value="ADMIN">Administrador</option>
+                      <option value="PORTARIA">Portaria</option>
                       <option value="COMMON">Usuário Comum</option>
                       <option value="SUPER_ADMIN">Super Admin</option>
                     </select>

@@ -44,7 +44,8 @@ import {
  * além de realizar a Reserva de Ambientes (MOD-06) informando a chave utilizada.
  */
 export const CommonDashboardPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, workspace } = useAuth();
+  const isReceptionMode = workspace?.keyControlMode === 'RECEPTION';
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
 
   const [environments, setEnvironments] = useState<EnvironmentGetDto[]>([]);
@@ -123,8 +124,16 @@ export const CommonDashboardPage: React.FC = () => {
     loadData();
   }, [loadData]);
 
-  // Verifica se uma chave está EM USO no momento exato (sincronizado com o backend: fallback de +1h se endTime for nulo)
+  // Verifica se uma chave está EM USO no momento exato (respeita Modo Portaria vs Modo Automático)
   const isKeyInUseNow = (keyId: string) => {
+    if (isReceptionMode) {
+      return reservations.some(
+        (rv) =>
+          rv.keyId === keyId &&
+          rv.status === 'ACTIVE' &&
+          (rv.keyCustodyStatus === 'PICKED_UP' || rv.keyCustodyStatus === 'OVERDUE')
+      );
+    }
     const now = new Date();
     return reservations.some((rv) => {
       if (rv.keyId !== keyId || rv.status !== 'ACTIVE') return false;

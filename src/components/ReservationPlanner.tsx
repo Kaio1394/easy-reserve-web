@@ -1307,6 +1307,27 @@ export const ReservationPlanner: React.FC<ReservationPlannerProps> = ({
                     </p>
                   </div>
                 )}
+
+                {detailModalReservation.pickupPin &&
+                  detailModalReservation.keyCustodyStatus === 'PENDING_PICKUP' && (
+                    <div className="p-3 rounded-md bg-blue-50 border border-blue-200 text-center">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#003366] block">
+                        PIN de Retirada na Portaria
+                      </span>
+                      <span className="font-mono text-2xl font-extrabold tracking-[0.35em] text-[#002244]">
+                        {detailModalReservation.pickupPin}
+                      </span>
+                      <span className="block text-[10px] text-slate-600 mt-0.5">
+                        Informe este código ao retirar a chave física no balcão.
+                      </span>
+                    </div>
+                  )}
+
+                {detailModalReservation.keyCustodyStatus === 'OVERDUE' && (
+                  <div className="p-2.5 rounded bg-rose-50 border border-rose-300 text-rose-800 text-xs font-semibold">
+                    Devolução atrasada! Entregue a chave presencialmente na portaria.
+                  </div>
+                )}
               </div>
 
               {/* Ações */}
@@ -1334,7 +1355,10 @@ export const ReservationPlanner: React.FC<ReservationPlannerProps> = ({
                   </button>
 
                   {detailModalReservation.status === 'ACTIVE' &&
-                    (currentUser?.id === detailModalReservation.userId || isAdminOrOwner) && (
+                    (isAdminOrOwner ||
+                      (currentUser?.id === detailModalReservation.userId &&
+                        (!detailModalReservation.keyCustodyStatus ||
+                          detailModalReservation.keyCustodyStatus === 'AUTOMATIC'))) && (
                       <button
                         type="button"
                         onClick={() => handleCompleteReservation(detailModalReservation)}

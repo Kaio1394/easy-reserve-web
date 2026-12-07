@@ -19,6 +19,7 @@ interface AuthContextType {
   register: (payload: RegisterRequestDto) => Promise<void>;
   logout: () => void;
   updateCurrentUser: (updatedUser: UserGetDto) => void;
+  refreshWorkspace: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -55,20 +56,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.getItem('sigea_token')
   );
 
+  const refreshWorkspace = async () => {
+    if (!token || !user || user.role === 'SUPER_ADMIN') return;
+    try {
+      const fresh = await api.workspaces.getCurrent();
+      if (fresh) {
+        setWorkspace(fresh);
+        localStorage.setItem('sigea_workspace', JSON.stringify(fresh));
+      }
+    } catch {
+      // ignora caso falhe
+    }
+  };
+
   useEffect(() => {
-    if (token && user && !workspace) {
+    if (token && user && user.role !== 'SUPER_ADMIN') {
       api.workspaces
-        .findAll()
-        .then((list) => {
-          const found = list.find((w) => w.id === user.workspaceId);
-          if (found) {
-            setWorkspace(found);
-            localStorage.setItem('sigea_workspace', JSON.stringify(found));
+        .getCurrent()
+        .then((fresh) => {
+          if (fresh) {
+            setWorkspace(fresh);
+            localStorage.setItem('sigea_workspace', JSON.stringify(fresh));
           }
         })
         .catch(() => {});
     }
-  }, [token, user, workspace]);
+  }, [token, user]);
 
   useEffect(() => {
     if (token && user && user.role !== 'SUPER_ADMIN') {
@@ -182,6 +195,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         register,
         logout,
         updateCurrentUser,
+        refreshWorkspace,
       }}
     >
       {children}

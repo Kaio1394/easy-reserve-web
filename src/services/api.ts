@@ -19,6 +19,7 @@ import type {
   ForgotPasswordRequestDto,
   KeyCreateDto,
   KeyGetDto,
+  KeyScanResponseDto,
   KeyUpdateDto,
   LoginRequestDto,
   LoginResponseDto,
@@ -38,6 +39,7 @@ import type {
   UserProfileUpdateDto,
   UserUpdateDto,
   WorkspaceGetDto,
+  WorkspaceKeySettingsDto,
   WorkspaceModuleCreateDto,
   WorkspaceModuleGetDto,
   WorkspaceModuleUpdateDto,
@@ -117,6 +119,12 @@ export const api = {
 
   workspaces: {
     findAll: () => request<WorkspaceGetDto[]>('/workspaces'),
+    getCurrent: () => request<WorkspaceGetDto>('/workspaces/current'),
+    updateKeySettings: (payload: WorkspaceKeySettingsDto) =>
+      request<WorkspaceGetDto>('/workspaces/key-settings', {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      }),
   },
 
   users: {
@@ -188,6 +196,7 @@ export const api = {
 
   keys: {
     findAll: () => request<KeyGetDto[]>('/keys'),
+    scan: (id: string) => request<KeyScanResponseDto>(`/keys/${id}/scan`),
     create: (payload: KeyCreateDto) =>
       request<KeyGetDto>('/keys', {
         method: 'POST',
@@ -261,6 +270,15 @@ export const api = {
         method: 'DELETE',
         body: JSON.stringify({ id }),
       }),
+    confirmPickup: (id: string, pin?: string) =>
+      request<ReservationGetDto>(`/reservations/${id}/pickup`, {
+        method: 'POST',
+        body: JSON.stringify({ pin: pin || null }),
+      }),
+    confirmReturn: (id: string) =>
+      request<ReservationGetDto>(`/reservations/${id}/return`, {
+        method: 'POST',
+      }),
   },
 
   reservationHistories: {
@@ -307,6 +325,11 @@ export const api = {
       request<AdminWorkspaceSummaryDto>(`/admin/workspaces/${id}/status`, {
         method: 'PUT',
         body: JSON.stringify({ active }),
+      }),
+    updateWorkspaceKeySettings: (id: string, payload: WorkspaceKeySettingsDto) =>
+      request<AdminWorkspaceSummaryDto>(`/admin/workspaces/${id}/key-settings`, {
+        method: 'PUT',
+        body: JSON.stringify(payload),
       }),
     updateUserStatus: (id: string, active: boolean) =>
       request<UserGetDto>(`/admin/users/${id}/status`, {

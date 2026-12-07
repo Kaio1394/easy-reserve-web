@@ -4,12 +4,14 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { AuthPage } from './pages/AuthPage';
 import { CommonDashboardPage } from './pages/CommonDashboardPage';
 import { ManagementDashboardPage } from './pages/ManagementDashboardPage';
+import { PortariaDashboardPage } from './pages/PortariaDashboardPage';
 import { PublicRoomSchedulePage } from './pages/PublicRoomSchedulePage';
 import { SuperAdminDashboardPage } from './pages/SuperAdminDashboardPage';
 
 /**
  * Redireciona automaticamente cada perfil para sua página correspondente:
  * - SUPER_ADMIN -> /admin (SuperAdminDashboardPage - painel global da plataforma)
+ * - PORTARIA -> /portaria (PortariaDashboardPage - balcão de chaves e leitor QR)
  * - COMMON -> /portal (CommonDashboardPage - visualização e reservas)
  * - ADMIN / OWNER -> /gestao (ManagementDashboardPage - painel do workspace)
  */
@@ -20,6 +22,9 @@ const RoleHomeRedirect: React.FC = () => {
   }
   if (user.role === 'SUPER_ADMIN') {
     return <Navigate to="/admin" replace />;
+  }
+  if (user.role === 'PORTARIA') {
+    return <Navigate to="/portaria" replace />;
   }
   return user.role === 'COMMON' ? (
     <Navigate to="/portal" replace />
@@ -39,6 +44,17 @@ const SuperAdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) 
   return <>{children}</>;
 };
 
+const PortariaRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { isAuthenticated, user } = useAuth();
+  if (!isAuthenticated || !user) {
+    return <Navigate to="/login" replace />;
+  }
+  if (user.role !== 'PORTARIA' && user.role !== 'ADMIN' && user.role !== 'OWNER') {
+    return <Navigate to="/painel" replace />;
+  }
+  return <>{children}</>;
+};
+
 const CommonRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isAuthenticated, user } = useAuth();
   if (!isAuthenticated || !user) {
@@ -46,6 +62,9 @@ const CommonRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   }
   if (user.role === 'SUPER_ADMIN') {
     return <Navigate to="/admin" replace />;
+  }
+  if (user.role === 'PORTARIA') {
+    return <Navigate to="/portaria" replace />;
   }
   if (user.role !== 'COMMON') {
     return <Navigate to="/gestao" replace />;
@@ -60,6 +79,9 @@ const ManagementRoute: React.FC<{ children: React.ReactNode }> = ({ children }) 
   }
   if (user.role === 'SUPER_ADMIN') {
     return <Navigate to="/admin" replace />;
+  }
+  if (user.role === 'PORTARIA') {
+    return <Navigate to="/portaria" replace />;
   }
   if (user.role === 'COMMON') {
     return <Navigate to="/portal" replace />;
@@ -117,6 +139,14 @@ export const App: React.FC = () => {
               <SuperAdminRoute>
                 <SuperAdminDashboardPage />
               </SuperAdminRoute>
+            }
+          />
+          <Route
+            path="/portaria"
+            element={
+              <PortariaRoute>
+                <PortariaDashboardPage />
+              </PortariaRoute>
             }
           />
           <Route path="*" element={<Navigate to="/painel" replace />} />
