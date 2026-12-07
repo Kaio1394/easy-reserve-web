@@ -54,7 +54,7 @@ import {
  * - OWNER: pode tudo (Ambientes, Elementos/Recursos, Chaves e também adicionar, editar e excluir Usuários).
  */
 export const ManagementDashboardPage: React.FC = () => {
-  const { user, workspace, refreshWorkspace } = useAuth();
+  const { user, workspace } = useAuth();
   const navigate = useNavigate();
   const isOwner = user?.role === 'OWNER';
   const isAdminOrOwner = user?.role === 'OWNER' || user?.role === 'ADMIN';
@@ -62,7 +62,6 @@ export const ManagementDashboardPage: React.FC = () => {
   const requirePin = Boolean(workspace?.requirePickupPin);
 
   const [qrKeyItem, setQrKeyItem] = useState<KeyGetDto | null>(null);
-  const [updatingKeySettings, setUpdatingKeySettings] = useState(false);
 
   const canManageTargetUser = (target: UserGetDto) => {
     if (!user) return false;
@@ -517,32 +516,6 @@ export const ManagementDashboardPage: React.FC = () => {
       await loadAllData();
     } catch (err: any) {
       setError(err.message);
-    }
-  };
-
-  const handleToggleWorkspaceKeySettings = async (
-    nextMode: 'AUTOMATIC' | 'RECEPTION',
-    nextPin: boolean
-  ) => {
-    if (!isOwner) return;
-    setUpdatingKeySettings(true);
-    setError(null);
-    try {
-      await api.workspaces.updateKeySettings({
-        keyControlMode: nextMode,
-        requirePickupPin: nextPin,
-      });
-      await refreshWorkspace();
-      showSuccess(
-        `Configuração de chaves atualizada: ${
-          nextMode === 'RECEPTION' ? 'Modo Portaria (QR)' : 'Modo Automático'
-        } • PIN ${nextPin ? 'LIGADO' : 'DESLIGADO'}.`
-      );
-      await loadAllData();
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setUpdatingKeySettings(false);
     }
   };
 
@@ -1924,36 +1897,6 @@ export const ManagementDashboardPage: React.FC = () => {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {isOwner && (
-                  <>
-                    <button
-                      type="button"
-                      disabled={updatingKeySettings}
-                      onClick={() =>
-                        handleToggleWorkspaceKeySettings(
-                          isReceptionMode ? 'AUTOMATIC' : 'RECEPTION',
-                          requirePin
-                        )
-                      }
-                      className="px-2.5 py-1 rounded border border-[#b8c2cc] bg-white hover:bg-slate-50 text-[11px] font-bold text-[#003366] cursor-pointer"
-                    >
-                      {isReceptionMode ? 'Mudar para Automático' : 'Ativar Modo Portaria'}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={updatingKeySettings}
-                      onClick={() =>
-                        handleToggleWorkspaceKeySettings(
-                          isReceptionMode ? 'RECEPTION' : 'AUTOMATIC',
-                          !requirePin
-                        )
-                      }
-                      className="px-2.5 py-1 rounded border border-amber-300 bg-amber-50 hover:bg-amber-100 text-[11px] font-bold text-amber-900 cursor-pointer"
-                    >
-                      {requirePin ? 'Desligar PIN' : 'Ligar PIN'}
-                    </button>
-                  </>
-                )}
                 <button
                   type="button"
                   onClick={() => navigate('/portaria')}

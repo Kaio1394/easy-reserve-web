@@ -18,7 +18,14 @@ import {
 } from 'lucide-react';
 
 export const UserProfileSettings: React.FC = () => {
-  const { user, workspace, updateCurrentUser } = useAuth();
+  const { user, workspace, updateCurrentUser, refreshWorkspace } = useAuth();
+  const isOwner = user?.role === 'OWNER';
+  const isReceptionMode = workspace?.keyControlMode === 'RECEPTION';
+  const requirePin = Boolean(workspace?.requirePickupPin);
+
+  const [savingKeyConfig, setSavingKeyConfig] = useState(false);
+  const [keyConfigMsg, setKeyConfigMsg] = useState<string | null>(null);
+  const [keyConfigErr, setKeyConfigErr] = useState<string | null>(null);
 
   const [name, setName] = useState(user?.name || '');
   const [username, setUsername] = useState(user?.username || '');
@@ -69,6 +76,33 @@ export const UserProfileSettings: React.FC = () => {
       setErrorMsg(err.message || 'Erro ao atualizar dados do perfil.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleUpdateWorkspaceKeySettings = async (
+    nextMode: 'AUTOMATIC' | 'RECEPTION',
+    nextPin: boolean
+  ) => {
+    if (!isOwner) return;
+    setSavingKeyConfig(true);
+    setKeyConfigErr(null);
+    setKeyConfigMsg(null);
+    try {
+      await api.workspaces.updateKeySettings({
+        keyControlMode: nextMode,
+        requirePickupPin: nextPin,
+      });
+      await refreshWorkspace();
+      setKeyConfigMsg(
+        `Política salva: ${
+          nextMode === 'RECEPTION' ? 'Modo Portaria (QR Code)' : 'Modo Automático'
+        } • PIN na retirada ${nextPin ? 'LIGADO' : 'DESLIGADO'}.`
+      );
+      setTimeout(() => setKeyConfigMsg(null), 5000);
+    } catch (err: any) {
+      setKeyConfigErr(err?.message || 'Erro ao atualizar configurações de chaves da unidade.');
+    } finally {
+      setSavingKeyConfig(false);
     }
   };
 
@@ -312,6 +346,153 @@ export const UserProfileSettings: React.FC = () => {
           </div>
         </form>
       </div>
+
+      {/* Card Exclusivo OWNER: Política de Controle de Chaves & Portaria */}
+      {isOwner && (
+        <div className="bg-white border border-[#b8c2cc] rounded overflow-hidden shadow-xs">
+          <div className="bg-[#003366] text-white px-4 py-3 flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <KeyRound className="w-5 h-5 text-amber-300" />
+              <div>
+                <h2 className="text-sm font-bold uppercase tracking-wider">
+                  Política de Chaves & Portaria da Unidade
+                </h2>
+                <p className="text-[11px] text-[#b3c7dd]">
+                  Defina como a retirada e devolução de chaves funcionam neste workspace (exclusivo Proprietário).
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="p-4 sm:p-6 space-y-4">
+            {keyConfigErr && (
+              <div className="bg-red-50 border-l-4 border-red-700 p-3 text-xs text-red-900 flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 text-red-700 shrink-0 mt-0.5" />
+                <span>{keyConfigErr}</span>
+              </div>
+            )}
+
+            {keyConfigMsg && (
+              <div className="bg-emerald-50 border-l-4 border-emerald-600 p-3 text-xs text-emerald-900 flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span className="font-semibold">{keyConfigMsg}</span>
+              </div>
+            )}
+
+            {/* Controle 1: Modo de Controle de Chaves */}
+            <div className="p-4 rounded-lg border border-[#d5dde5] bg-[#fafbfd] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-[#003366] uppercase">
+                    Modo de Controle de Chaves
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded border text-[10px] font-bold ${
+                      isReceptionMode
+                        ? 'bg-teal-50 text-teal-800 border-teal-200'
+                        : 'bg-slate-100 text-slate-700 border-slate-300'
+                    }`}
+                  >
+                    {isReceptionMode ? 'PORTARIA (QR CODE)' : 'AUTOMÁTICO'}
+                  </span>
+                </div>
+                <p className="text-xs text-[#475569] leading-relaxed">
+                  {isReceptionMode
+                    ? 'A portaria confirma fisicamente a entrega e a devolução das chaves (por QR Code ou balcão). Chaves não devolvidas entram em alerta de atraso.'
+                    : 'O status da chave alterna automaticamente para EM USO no horário da reserva e volta para DISPONÍVEL ao término.'}
+                </p>
+              </div>
+
+              <div className="flex rounded border border-[#b8c2cc] overflow-hidden text-xs shrink-0">
+                <button
+                  type="button"
+                  disabled={savingKeyConfig}
+                  onClick={() => handleUpdateWorkspaceKeySettings('AUTOMATIC', requirePin)}
+                  className={`px-3.5 py-2 font-bold transition cursor-pointer disabled:opacity-50 ${
+                    !isReceptionMode
+                      ? 'bg-[#003366] text-white'
+                      : 'bg-white text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  Automático
+                </button>
+                <button
+                  type="button"
+                  disabled={savingKeyConfig}
+                  onClick={() => handleUpdateWorkspaceKeySettings('RECEPTION', requirePin)}
+                  className={`px-3.5 py-2 font-bold transition cursor-pointer disabled:opacity-50 ${
+                    isReceptionMode
+                      ? 'bg-teal-700 text-white'
+                      : 'bg-white text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  Portaria (QR)
+                </button>
+              </div>
+            </div>
+
+            {/* Controle 2: PIN de 4 dígitos na Retirada */}
+            <div className="p-4 rounded-lg border border-[#d5dde5] bg-[#fafbfd] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-[#003366] uppercase">
+                    Exigir PIN de 4 Dígitos na Retirada
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded border text-[10px] font-bold ${
+                      requirePin
+                        ? 'bg-amber-50 text-amber-800 border-amber-300'
+                        : 'bg-white text-slate-500 border-slate-300'
+                    }`}
+                  >
+                    {requirePin ? 'LIGADO' : 'DESLIGADO'}
+                  </span>
+                </div>
+                <p className="text-xs text-[#475569] leading-relaxed">
+                  Quando ligado no Modo Portaria, cada reserva gera um PIN exclusivo enviado ao usuário. O porteiro solicita o PIN antes de entregar a chave física (na devolução nunca é necessário).
+                </p>
+              </div>
+
+              <div className="flex rounded border border-[#b8c2cc] overflow-hidden text-xs shrink-0">
+                <button
+                  type="button"
+                  disabled={savingKeyConfig}
+                  onClick={() =>
+                    handleUpdateWorkspaceKeySettings(
+                      isReceptionMode ? 'RECEPTION' : 'AUTOMATIC',
+                      false
+                    )
+                  }
+                  className={`px-3.5 py-2 font-bold transition cursor-pointer disabled:opacity-50 ${
+                    !requirePin
+                      ? 'bg-slate-700 text-white'
+                      : 'bg-white text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  Desligado
+                </button>
+                <button
+                  type="button"
+                  disabled={savingKeyConfig}
+                  onClick={() =>
+                    handleUpdateWorkspaceKeySettings(
+                      isReceptionMode ? 'RECEPTION' : 'AUTOMATIC',
+                      true
+                    )
+                  }
+                  className={`px-3.5 py-2 font-bold transition cursor-pointer disabled:opacity-50 ${
+                    requirePin
+                      ? 'bg-amber-600 text-white'
+                      : 'bg-white text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  Ligado
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
