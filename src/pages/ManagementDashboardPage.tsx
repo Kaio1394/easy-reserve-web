@@ -54,6 +54,21 @@ import {
 export const ManagementDashboardPage: React.FC = () => {
   const { user } = useAuth();
   const isOwner = user?.role === 'OWNER';
+  const isAdminOrOwner = user?.role === 'OWNER' || user?.role === 'ADMIN';
+
+  const canManageTargetUser = (target: UserGetDto) => {
+    if (!user) return false;
+    if (isOwner) {
+      return target.role !== 'OWNER' || target.id === user.id;
+    }
+    return user.role === 'ADMIN' && target.role === 'COMMON';
+  };
+
+  const canDeleteTargetUser = (target: UserGetDto) => {
+    if (!user || target.id === user.id || target.role === 'OWNER') return false;
+    if (isOwner) return true;
+    return user.role === 'ADMIN' && target.role === 'COMMON';
+  };
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
 
@@ -590,11 +605,12 @@ export const ManagementDashboardPage: React.FC = () => {
     }
   };
 
-  // --- Handlers Usuários (Exclusivo OWNER) ---
+  // --- Handlers Usuários (OWNER: COMMON/ADMIN; ADMIN: somente COMMON) ---
   const handleSaveUser = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || !isOwner) return;
+    if (!user || !isAdminOrOwner) return;
     setError(null);
+    const effectiveRole: Role = isOwner ? newRole : 'COMMON';
     try {
       if (editingUserId) {
         await api.users.update({
@@ -605,7 +621,7 @@ export const ManagementDashboardPage: React.FC = () => {
           password: newPassword.trim() ? newPassword : undefined,
           phone: newPhone.trim() || undefined,
           cpf: newCpf.trim() || undefined,
-          role: newRole,
+          role: effectiveRole,
         });
         showSuccess('Dados do servidor atualizados com sucesso.');
       } else {
@@ -617,7 +633,7 @@ export const ManagementDashboardPage: React.FC = () => {
           password: newPassword,
           phone: newPhone.trim() || undefined,
           cpf: newCpf.trim() || undefined,
-          role: newRole,
+          role: effectiveRole,
         });
         showSuccess('Servidor / Usuário credenciado na unidade.');
       }
@@ -651,7 +667,7 @@ export const ManagementDashboardPage: React.FC = () => {
   };
 
   const handleDeleteUser = async (id: string) => {
-    if (!isOwner) return;
+    if (!isAdminOrOwner) return;
     setError(null);
     try {
       await api.users.delete(id);
@@ -2165,17 +2181,19 @@ export const ManagementDashboardPage: React.FC = () => {
       {/* =================================================================== */}
       {activeTab === 'users' && (
         <div className="space-y-5">
-          {!isOwner ? (
-            <div className="bg-amber-50 border-l-4 border-amber-600 p-3.5 text-xs text-amber-900 flex items-center gap-2.5">
-              <Lock className="w-4 h-4 text-amber-700 shrink-0" />
+          {!isOwner && (
+            <div className="bg-sky-50 border-l-4 border-[#003366] p-3.5 text-xs text-[#1e3a5f] flex items-center gap-2.5">
+              <Lock className="w-4 h-4 text-[#003366] shrink-0" />
               <span>
-                <strong>Permissão Restrita ao Gestor (OWNER):</strong> Como{' '}
-                <code className="font-mono font-bold">ADMIN</code>, você pode gerenciar Ambientes, Elementos e Chaves, mas o credenciamento, edição e exclusão de usuários são exclusivos do perfil{' '}
-                <code className="font-mono font-bold">OWNER</code>.
+                <strong>Permissão de Administrador (ADMIN):</strong> você pode cadastrar, editar e remover usuários comuns (
+                <code className="font-mono font-bold">COMMON</code>). O cadastro de outros{' '}
+                <code className="font-mono font-bold">ADMIN</code> é exclusivo do Proprietário (
+                <code className="font-mono font-bold">OWNER</code>).
               </span>
             </div>
-          ) : (
-            <div className="bg-white border border-[#b8c2cc] rounded overflow-hidden">
+          )}
+
+          <div className="bg-white border border-[#b8c2cc] rounded overflow-hidden">
               <div className="bg-[#003366] text-white px-4 py-2.5 flex items-center justify-between">
                 <span className="text-xs font-bold uppercase">
                   {editingUserId
@@ -2274,13 +2292,18 @@ export const ManagementDashboardPage: React.FC = () => {
                       className="flex-1 min-w-[160px] border border-[#ced4da] rounded px-3 py-1.5 text-xs focus:outline-none focus:border-[#003366]"
                     />
                     <select
-                      value={newRole}
+                      value={isOwner ? newRole : 'COMMON'}
+                      disabled={!isOwner || (editingUserId !== null && newRole === 'OWNER')}
                       onChange={(e) => setNewRole(e.target.value as Role)}
-                      className="border border-[#ced4da] rounded px-3 py-1.5 text-xs bg-white font-mono focus:outline-none focus:border-[#003366]"
+                      className="border border-[#ced4da] rounded px-3 py-1.5 text-xs bg-white font-mono focus:outline-none focus:border-[#003366] disabled:bg-slate-100 disabled:text-slate-600"
                     >
-                      <option value="COMMON">COMMON (Servidor/Consulta)</option>
-                      <option value="ADMIN">ADMIN (Gestor de Espaços/Chaves)</option>
-                      <option value="OWNER">OWNER (Gestor Total da Unidade)</option>
+                      <option value="COMMON">COMMON (Usuário / Consulta)</option>
+                      {isOwner && (
+                        <option value="ADMIN">ADMIN (Administrador de Espaços/Chaves)</option>
+                      )}
+                      {editingUserId !== null && newRole === 'OWNER' && (
+                        <option value="OWNER">OWNER (Proprietário da Unidade)</option>
+                      )}
                     </select>
                     <button
                       type="submit"
@@ -2303,7 +2326,6 @@ export const ManagementDashboardPage: React.FC = () => {
                 </div>
               </form>
             </div>
-          )}
 
           <div className="bg-white border border-[#b8c2cc] rounded overflow-hidden">
             <div className="bg-[#f8f9fa] px-4 py-2.5 border-b border-[#b8c2cc]">
@@ -2321,7 +2343,7 @@ export const ManagementDashboardPage: React.FC = () => {
                     <th className="py-2.5 px-3 font-bold">E-mail</th>
                     <th className="py-2.5 px-3 font-bold">CPF</th>
                     <th className="py-2.5 px-3 font-bold">Perfil</th>
-                    {isOwner && (
+                    {isAdminOrOwner && (
                       <th className="py-2.5 px-3 font-bold text-right">Ações</th>
                     )}
                   </tr>
@@ -2342,23 +2364,29 @@ export const ManagementDashboardPage: React.FC = () => {
                           {u.role}
                         </span>
                       </td>
-                      {isOwner && (
+                      {isAdminOrOwner && (
                         <td className="py-2.5 px-3 text-right space-x-2">
-                          <button
-                            onClick={() => startEditUser(u)}
-                            className="inline-flex items-center gap-1 text-[#003366] hover:underline font-semibold px-2 py-1 rounded hover:bg-[#eef1f4] cursor-pointer"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                            <span>Editar</span>
-                          </button>
-                          {u.id !== user?.id && (
-                            <button
-                              onClick={() => handleDeleteUser(u.id)}
-                              className="inline-flex items-center gap-1 text-red-700 hover:text-red-900 font-semibold px-2 py-1 rounded hover:bg-red-50 cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                              <span>Remover</span>
-                            </button>
+                          {canManageTargetUser(u) ? (
+                            <>
+                              <button
+                                onClick={() => startEditUser(u)}
+                                className="inline-flex items-center gap-1 text-[#003366] hover:underline font-semibold px-2 py-1 rounded hover:bg-[#eef1f4] cursor-pointer"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                                <span>Editar</span>
+                              </button>
+                              {canDeleteTargetUser(u) && (
+                                <button
+                                  onClick={() => handleDeleteUser(u.id)}
+                                  className="inline-flex items-center gap-1 text-red-700 hover:text-red-900 font-semibold px-2 py-1 rounded hover:bg-red-50 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <span>Remover</span>
+                                </button>
+                              )}
+                            </>
+                          ) : (
+                            <span className="text-[11px] text-[#6c757d] italic">Protegido</span>
                           )}
                         </td>
                       )}
