@@ -486,26 +486,6 @@ export const ManagementDashboardPage: React.FC = () => {
     }
   };
 
-  const handleToggleKeyAvailability = async (keyItem: KeyGetDto) => {
-    setError(null);
-    try {
-      await api.keys.update({
-        id: keyItem.id,
-        code: keyItem.code,
-        available: !keyItem.available,
-        active: keyItem.active,
-      });
-      showSuccess(
-        `Status da chave ${keyItem.code} atualizado para ${
-          !keyItem.available ? 'DISPONÍVEL NA PORTARIA' : 'EM USO / RETIRADA'
-        }.`
-      );
-      await loadAllData();
-    } catch (err: any) {
-      setError(err.message);
-    }
-  };
-
   const handleDeleteKey = async (id: string) => {
     setError(null);
     try {
@@ -517,16 +497,16 @@ export const ManagementDashboardPage: React.FC = () => {
     }
   };
 
-  // Verifica se uma chave está EM USO no momento exato (somente se houver reserva ativa para o momento atual)
+  // Verifica se uma chave está EM USO no momento exato (sincronizado com o backend: fallback de +1h se endTime for nulo)
   const isKeyInUseNow = (keyId: string) => {
     const now = new Date();
     return reservations.some((rv) => {
       if (rv.keyId !== keyId || rv.status !== 'ACTIVE') return false;
-      const start = rv.startTime ? new Date(rv.startTime) : null;
-      const end = rv.endTime ? new Date(rv.endTime) : null;
-      if (start && now < start) return false;
-      if (end && now > end) return false;
-      return true;
+      const start = rv.startTime ? new Date(rv.startTime) : now;
+      const end = rv.endTime
+        ? new Date(rv.endTime)
+        : new Date(start.getTime() + 60 * 60 * 1000);
+      return now >= start && now < end;
     });
   };
 
@@ -573,7 +553,9 @@ export const ManagementDashboardPage: React.FC = () => {
       setResvStartTime('');
       setResvEndTime('');
       showSuccess(
-        `Reserva confirmada! A chave "${created.keyCode}" agora está com status EM USO.`
+        created.keyAvailable
+          ? `Reserva agendada com sucesso! A chave "${created.keyCode}" permanece DISPONÍVEL na portaria até o horário de início.`
+          : `Reserva confirmada! A chave "${created.keyCode}" agora está com status EM USO.`
       );
       await loadAllData();
     } catch (err: any) {
@@ -1898,12 +1880,9 @@ export const ManagementDashboardPage: React.FC = () => {
                           </span>
                         </td>
                         <td className="py-2.5 px-3 text-right space-x-2">
-                          <button
-                            onClick={() => handleToggleKeyAvailability(k)}
-                            className="px-2.5 py-1 bg-[#003366] hover:bg-[#002244] text-white rounded text-[11px] font-semibold transition cursor-pointer"
-                          >
-                            {k.available ? 'Registrar Retirada' : 'Registrar Devolução'}
-                          </button>
+                          <span className="text-[11px] text-[#6c757d] mr-1">
+                            Automático via reservas
+                          </span>
                           <button
                             onClick={() => handleDeleteKey(k.id)}
                             className="inline-flex items-center text-red-700 hover:text-red-900 px-2 py-1 rounded hover:bg-red-50 cursor-pointer"

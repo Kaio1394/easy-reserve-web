@@ -173,17 +173,16 @@ export const ReservationPlanner: React.FC<ReservationPlannerProps> = ({
   const [formSubmitting, setFormSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  // Status de chaves em uso no momento
+  // Status de chaves em uso no momento (sincronizado com o backend: fallback de +1h se endTime for nulo)
   const isKeyInUseNow = (keyId: string) => {
     const now = new Date();
     return reservations.some((r) => {
       if (r.keyId !== keyId || r.status !== 'ACTIVE') return false;
-      const start = new Date(r.startTime);
-      const end = r.endTime ? new Date(r.endTime) : null;
-      if (end) {
-        return now >= start && now <= end;
-      }
-      return now >= start;
+      const start = r.startTime ? new Date(r.startTime) : now;
+      const end = r.endTime
+        ? new Date(r.endTime)
+        : new Date(start.getTime() + 60 * 60 * 1000);
+      return now >= start && now < end;
     });
   };
 

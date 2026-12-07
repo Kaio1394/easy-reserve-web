@@ -123,16 +123,16 @@ export const CommonDashboardPage: React.FC = () => {
     loadData();
   }, [loadData]);
 
-  // Verifica se uma chave está EM USO no momento exato (somente se houver reserva ativa para o momento atual)
+  // Verifica se uma chave está EM USO no momento exato (sincronizado com o backend: fallback de +1h se endTime for nulo)
   const isKeyInUseNow = (keyId: string) => {
     const now = new Date();
     return reservations.some((rv) => {
       if (rv.keyId !== keyId || rv.status !== 'ACTIVE') return false;
-      const start = rv.startTime ? new Date(rv.startTime) : null;
-      const end = rv.endTime ? new Date(rv.endTime) : null;
-      if (start && now < start) return false;
-      if (end && now > end) return false;
-      return true;
+      const start = rv.startTime ? new Date(rv.startTime) : now;
+      const end = rv.endTime
+        ? new Date(rv.endTime)
+        : new Date(start.getTime() + 60 * 60 * 1000);
+      return now >= start && now < end;
     });
   };
 
@@ -184,7 +184,9 @@ export const CommonDashboardPage: React.FC = () => {
       setResvStartTime('');
       setResvEndTime('');
       showSuccess(
-        `Reserva confirmada! A chave "${created.keyCode}" agora está com status EM USO.`
+        created.keyAvailable
+          ? `Reserva agendada com sucesso! A chave "${created.keyCode}" permanece DISPONÍVEL na portaria até o horário de início.`
+          : `Reserva confirmada! A chave "${created.keyCode}" agora está com status EM USO.`
       );
       await loadData();
     } catch (err: any) {
