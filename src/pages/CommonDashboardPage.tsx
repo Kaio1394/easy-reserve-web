@@ -110,16 +110,12 @@ export const CommonDashboardPage: React.FC = () => {
       setKeys(wsKeys);
       setReservations(wsResvs);
       setReservationHistories(wsResvHists);
-
-      if (wsEnvs.length > 0 && !resvEnvId) {
-        setResvEnvId(wsEnvs[0].id);
-      }
     } catch (err: any) {
       setError(err.message || 'Erro ao consultar informações da unidade.');
     } finally {
       setLoading(false);
     }
-  }, [user, resvEnvId]);
+  }, [user]);
 
   useEffect(() => {
     loadData();

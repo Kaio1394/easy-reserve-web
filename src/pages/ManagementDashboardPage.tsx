@@ -183,15 +183,12 @@ export const ManagementDashboardPage: React.FC = () => {
       if (wsEnvs.length > 0 && !allocEnvId) {
         setAllocEnvId(wsEnvs[0].id);
       }
-      if (wsEnvs.length > 0 && !resvEnvId) {
-        setResvEnvId(wsEnvs[0].id);
-      }
     } catch (err: any) {
       setError(err.message || 'Erro ao carregar dados operacionais.');
     } finally {
       setLoading(false);
     }
-  }, [user, keyEnvId, allocEnvId, resvEnvId]);
+  }, [user, keyEnvId, allocEnvId]);
 
   useEffect(() => {
     loadAllData();
