@@ -207,9 +207,9 @@ export const KeyCheckInPage: React.FC = () => {
                           ) : (
                             <ShieldCheck className="w-4 h-4 text-amber-700" />
                           )}
-                          {isOperator
-                            ? 'Chave retirada por usuário'
-                            : 'Esta chave está em sua posse'}
+                          {scanData.activeCustodyReservation.userId === user?.id
+                            ? 'Esta chave está em sua posse'
+                            : 'Chave retirada por usuário'}
                         </span>
                         {scanData.activeCustodyReservation.keyCustodyStatus === 'OVERDUE' && (
                           <span className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold">
@@ -265,13 +265,15 @@ export const KeyCheckInPage: React.FC = () => {
                       <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-700 uppercase">
                         <CheckCircle2 className="w-4 h-4" />
                         <span>
-                          {isOperator
-                            ? 'Reserva liberada para retirada agora'
-                            : 'Reserva confirmada para você neste horário!'}
+                          {eligibleNowList.some((r) => r.userId === user?.id)
+                            ? 'Reserva confirmada para você neste horário!'
+                            : 'Reserva liberada para retirada agora'}
                         </span>
                       </div>
 
-                      {eligibleNowList.map((resv) => (
+                      {eligibleNowList.map((resv) => {
+                        const isOwn = resv.userId === user?.id;
+                        return (
                         <div
                           key={resv.id}
                           className="p-4 rounded-lg border-2 border-[#003366] bg-[#f4f8fc] space-y-3"
@@ -291,9 +293,9 @@ export const KeyCheckInPage: React.FC = () => {
                               <label className="block text-[11px] font-bold text-slate-700 mb-1 flex items-center gap-1">
                                 <Lock className="w-3 h-3 text-[#003366]" />
                                 <span>
-                                  {isOperator
-                                    ? 'Informe o PIN de 4 dígitos do usuário:'
-                                    : 'Confirme seu PIN de 4 dígitos para retirar:'}
+                                  {isOwn
+                                    ? 'Confirme seu PIN de 4 dígitos para retirar:'
+                                    : 'Informe o PIN de 4 dígitos do usuário:'}
                                 </span>
                               </label>
                               <input
@@ -327,10 +329,11 @@ export const KeyCheckInPage: React.FC = () => {
                             ) : (
                               <KeyRound className="w-4 h-4 text-amber-300" />
                             )}
-                            <span>{isOperator ? 'Entregar Chave' : 'Retirar Chave'}</span>
+                            <span>{isOwn ? 'Retirar Chave' : 'Entregar Chave'}</span>
                           </button>
                         </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
 
