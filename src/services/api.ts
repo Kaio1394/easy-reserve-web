@@ -29,6 +29,8 @@ import type {
   PublicEnvironmentTodayDto,
   RegisterRequestDto,
   RegisterResponseDto,
+  ReservationBatchCreateDto,
+  ReservationBatchResponseDto,
   ReservationCreateDto,
   ReservationGetDto,
   ReservationHistoryGetDto,
@@ -257,6 +259,11 @@ export const api = {
     findAll: () => request<ReservationGetDto[]>('/reservations'),
     create: (payload: ReservationCreateDto) =>
       request<ReservationGetDto>('/reservations', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    createBatch: (payload: ReservationBatchCreateDto) =>
+      request<ReservationBatchResponseDto>('/reservations/batch', {
         method: 'POST',
         body: JSON.stringify(payload),
       }),

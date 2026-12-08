@@ -75,6 +75,30 @@ const WEEKDAY_NAMES = [
 
 const WEEKDAY_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
+// Formata Date para input date: YYYY-MM-DD
+function toDateInputValue(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function addMonthsToDateStr(dateStr: string, months: number): string {
+  const [y, m, day] = dateStr.split('-').map(Number);
+  if (!y || !m || !day) return dateStr;
+  const d = new Date(y, m - 1, day);
+  d.setMonth(d.getMonth() + months);
+  return toDateInputValue(d);
+}
+
+const ISO_WEEKDAYS = [
+  { value: 1, short: 'Seg' },
+  { value: 2, short: 'Ter' },
+  { value: 3, short: 'Qua' },
+  { value: 4, short: 'Qui' },
+  { value: 5, short: 'Sex' },
+  { value: 6, short: 'Sáb' },
+  { value: 7, short: 'Dom' },
+];
+
 // Formata Date para input datetime-local: YYYY-MM-DDTHH:mm
 function toDateTimeLocalValue(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -169,6 +193,7 @@ export const ReservationPlanner: React.FC<ReservationPlannerProps> = ({
   const [dayDetailsModalDate, setDayDetailsModalDate] = useState<Date | null>(null);
 
   // Estado do Formulário de Reserva
+  const [createMode, setCreateMode] = useState<'single' | 'batch'>('single');
   const [formEnvId, setFormEnvId] = useState('');
   const [formKeyId, setFormKeyId] = useState('');
   const [formStartTime, setFormStartTime] = useState('');
@@ -176,6 +201,40 @@ export const ReservationPlanner: React.FC<ReservationPlannerProps> = ({
   const [formPurpose, setFormPurpose] = useState('');
   const [formSubmitting, setFormSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+
+  // Estado específico do Agendamento em Lote / Semestral
+  const [batchStartDate, setBatchStartDate] = useState('');
+  const [batchEndDate, setBatchEndDate] = useState('');
+  const [batchStartTime, setBatchStartTime] = useState('19:00');
+  const [batchEndTime, setBatchEndTime] = useState('22:00');
+  const [batchDaysOfWeek, setBatchDaysOfWeek] = useState<number[]>([1, 2, 3, 4, 5]);
+  const [batchSkipConflicts, setBatchSkipConflicts] = useState(true);
+
+  const batchPreviewCount = useMemo(() => {
+    if (!batchStartDate || !batchEndDate || batchDaysOfWeek.length === 0) return 0;
+    const [sy, sm, sd] = batchStartDate.split('-').map(Number);
+    const [ey, em, ed] = batchEndDate.split('-').map(Number);
+    if (!sy || !sm || !sd || !ey || !em || !ed) return 0;
+    const cur = new Date(sy, sm - 1, sd);
+    const end = new Date(ey, em - 1, ed);
+    if (end < cur) return 0;
+    const diffDays = Math.round((end.getTime() - cur.getTime()) / (1000 * 60 * 60 * 24));
+    if (diffDays > 366) return -1;
+    const daySet = new Set(batchDaysOfWeek);
+    let count = 0;
+    while (cur <= end) {
+      const iso = cur.getDay() === 0 ? 7 : cur.getDay();
+      if (daySet.has(iso)) count++;
+      cur.setDate(cur.getDate() + 1);
+    }
+    return count;
+  }, [batchStartDate, batchEndDate, batchDaysOfWeek]);
+
+  const toggleBatchDay = (isoDay: number) => {
+    setBatchDaysOfWeek((prev) =>
+      prev.includes(isoDay) ? prev.filter((d) => d !== isoDay) : [...prev, isoDay].sort((a, b) => a - b)
+    );
+  };
 
   // Status de chaves em uso no momento (sincronizado com o backend: fallback de +1h se endTime for nulo)
   const isKeyInUseNow = (keyId: string) => {
@@ -208,8 +267,9 @@ export const ReservationPlanner: React.FC<ReservationPlannerProps> = ({
   };
 
   // Abrir Modal de Reserva para um dia específico (ao clicar na data do Planner)
-  const openCreateModalForDate = (day: Date) => {
+  const openCreateModalForDate = (day: Date, mode: 'single' | 'batch' = 'single') => {
     setSelectedDayForModal(day);
+    setCreateMode(mode);
     setFormError(null);
 
     // Configura horários sugeridos: dia clicado às 08:00 até 10:00 (ou hora atual se for hoje)
@@ -234,6 +294,15 @@ export const ReservationPlanner: React.FC<ReservationPlannerProps> = ({
     setFormEndTime(toDateTimeLocalValue(end));
     setFormPurpose('');
 
+    const startStr = toDateInputValue(day);
+    setBatchStartDate(startStr);
+    setBatchEndDate(addMonthsToDateStr(startStr, 6));
+    const pad = (n: number) => String(n).padStart(2, '0');
+    setBatchStartTime(`${pad(start.getHours())}:00`);
+    setBatchEndTime(`${pad(Math.min(start.getHours() + 2, 23))}:00`);
+    setBatchDaysOfWeek([1, 2, 3, 4, 5]);
+    setBatchSkipConflicts(true);
+
     // Preenche ambiente: se já houver filtro de ambiente ativo no planner, usa ele
     const initialEnvId = filterEnvironmentId || (environments.length > 0 ? environments[0].id : '');
     handleFormEnvChange(initialEnvId);
@@ -241,7 +310,7 @@ export const ReservationPlanner: React.FC<ReservationPlannerProps> = ({
     setIsCreateModalOpen(true);
   };
 
-  // Submissão do formulário de reserva
+  // Submissão do formulário de reserva (única ou lote semestral)
   const handleSaveReservation = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser) {
@@ -254,6 +323,68 @@ export const ReservationPlanner: React.FC<ReservationPlannerProps> = ({
     }
     if (!formKeyId) {
       setFormError('Selecione uma chave cadastrada para este ambiente.');
+      return;
+    }
+
+    if (createMode === 'batch') {
+      if (!batchStartDate || !batchEndDate) {
+        setFormError('Informe a data inicial e a data final do lote.');
+        return;
+      }
+      if (batchEndDate < batchStartDate) {
+        setFormError('A data final deve ser igual ou posterior à data inicial.');
+        return;
+      }
+      if (batchPreviewCount === -1) {
+        setFormError('O período máximo para agendamento em lote é de 1 ano (366 dias).');
+        return;
+      }
+      if (batchDaysOfWeek.length === 0 || batchPreviewCount === 0) {
+        setFormError('Selecione ao menos um dia da semana que exista dentro do período informado.');
+        return;
+      }
+      if (batchPreviewCount > 260) {
+        setFormError('O limite máximo por lote é de 260 reservas. Reduza o período ou os dias selecionados.');
+        return;
+      }
+      if (!batchStartTime || !batchEndTime || batchEndTime <= batchStartTime) {
+        setFormError('O horário de término deve ser posterior ao horário de início.');
+        return;
+      }
+
+      setFormSubmitting(true);
+      setFormError(null);
+      try {
+        const res = await api.reservations.createBatch({
+          workspaceId: currentUser.workspaceId,
+          userId: currentUser.id,
+          environmentId: formEnvId,
+          keyId: formKeyId,
+          startDate: batchStartDate,
+          endDate: batchEndDate,
+          startTime: batchStartTime,
+          endTime: batchEndTime,
+          daysOfWeek: batchDaysOfWeek,
+          purpose: formPurpose.trim() || undefined,
+          skipConflicts: batchSkipConflicts,
+        });
+
+        setIsCreateModalOpen(false);
+        if (res.totalSkipped > 0) {
+          showSuccess(
+            `Lote criado: ${res.totalCreated} reserva(s) confirmada(s)! (${res.totalSkipped} data(s) pulada(s) por conflito: ${res.skippedDates.slice(0, 3).join(', ')}${res.skippedDates.length > 3 ? '...' : ''})`
+          );
+        } else {
+          showSuccess(
+            `Agendamento em lote confirmado: ${res.totalCreated} reserva(s) criada(s) com sucesso!`
+          );
+        }
+        await onRefresh();
+      } catch (err: any) {
+        setFormError(err.message || 'Erro ao criar reservas em lote.');
+      } finally {
+        setFormSubmitting(false);
+      }
       return;
     }
 
@@ -619,15 +750,26 @@ export const ReservationPlanner: React.FC<ReservationPlannerProps> = ({
               </button>
             </div>
 
-            {/* Botão de Criação de Reserva Rápida */}
-            <button
-              type="button"
-              onClick={() => openCreateModalForDate(new Date())}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#003366] hover:bg-[#002244] text-white font-bold rounded text-xs uppercase tracking-wider transition shadow-xs cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Nova Reserva</span>
-            </button>
+            {/* Botões de Criação de Reserva Rápida e Lote Semestral */}
+            <div className="inline-flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => openCreateModalForDate(new Date(), 'single')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#003366] hover:bg-[#002244] text-white font-bold rounded text-xs uppercase tracking-wider transition shadow-xs cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Nova Reserva</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openCreateModalForDate(new Date(), 'batch')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-[#eef4fb] text-[#003366] border border-[#003366] font-bold rounded text-xs uppercase tracking-wider transition shadow-xs cursor-pointer"
+                title="Reservar uma sala por semestre, mês ou dias fixos da semana"
+              >
+                <CalendarDays className="w-3.5 h-3.5" />
+                <span>Lote Semestral</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -1102,21 +1244,46 @@ export const ReservationPlanner: React.FC<ReservationPlannerProps> = ({
             </div>
 
             {/* Subtítulo indicando o dia clicado */}
-            {selectedDayForModal && (
-              <div className="bg-[#f0f4f9] border-b border-[#b8c2cc] px-4 py-2 flex items-center justify-between text-xs text-[#003366]">
-                <div className="flex items-center gap-1.5 font-semibold">
-                  <Calendar className="w-4 h-4" />
-                  <span>
-                    Data selecionada:{' '}
-                    <strong>{formatDatePtBr(selectedDayForModal)}</strong> (
-                    {WEEKDAY_NAMES[selectedDayForModal.getDay()]})
-                  </span>
-                </div>
-                <span className="text-[10px] text-[#6c757d] uppercase font-mono">
-                  Horário editável abaixo
-                </span>
+            {/* Alternador: Reserva Única vs Lote / Semestral */}
+            <div className="bg-[#f0f4f9] border-b border-[#b8c2cc] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex rounded border border-[#b8c2cc] bg-white p-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCreateMode('single');
+                    setFormError(null);
+                  }}
+                  className={`px-3 py-1 rounded text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
+                    createMode === 'single'
+                      ? 'bg-[#003366] text-white'
+                      : 'text-[#475569] hover:text-[#003366]'
+                  }`}
+                >
+                  <Calendar className="w-3.5 h-3.5" />
+                  <span>Reserva Única</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCreateMode('batch');
+                    setFormError(null);
+                  }}
+                  className={`px-3 py-1 rounded text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
+                    createMode === 'batch'
+                      ? 'bg-[#003366] text-white'
+                      : 'text-[#475569] hover:text-[#003366]'
+                  }`}
+                >
+                  <CalendarDays className="w-3.5 h-3.5" />
+                  <span>Lote / Semestral</span>
+                </button>
               </div>
-            )}
+              {selectedDayForModal && createMode === 'single' && (
+                <span className="text-[11px] font-semibold text-[#003366]">
+                  {formatDatePtBr(selectedDayForModal)} ({WEEKDAY_NAMES[selectedDayForModal.getDay()]})
+                </span>
+              )}
+            </div>
 
             {/* Mensagem de Erro interna */}
             {formError && (
@@ -1178,33 +1345,203 @@ export const ReservationPlanner: React.FC<ReservationPlannerProps> = ({
                 )}
               </div>
 
-              {/* Horários Início e Fim */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                <div>
-                  <label className="text-xs font-bold text-[#333] block mb-1">
-                    Início da Reserva: *
-                  </label>
-                  <input
-                    type="datetime-local"
-                    value={formStartTime}
-                    onChange={(e) => setFormStartTime(e.target.value)}
-                    required
-                    className="w-full border border-[#ced4da] rounded px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:border-[#003366]"
-                  />
+              {/* Horários: Modo Único vs Lote Semestral */}
+              {createMode === 'single' ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <div>
+                    <label className="text-xs font-bold text-[#333] block mb-1">
+                      Início da Reserva: *
+                    </label>
+                    <input
+                      type="datetime-local"
+                      value={formStartTime}
+                      onChange={(e) => setFormStartTime(e.target.value)}
+                      required
+                      className="w-full border border-[#ced4da] rounded px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:border-[#003366]"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-[#333] block mb-1">
+                      Previsão de Término / Devolução: *
+                    </label>
+                    <input
+                      type="datetime-local"
+                      value={formEndTime}
+                      onChange={(e) => setFormEndTime(e.target.value)}
+                      required
+                      className="w-full border border-[#ced4da] rounded px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:border-[#003366]"
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="text-xs font-bold text-[#333] block mb-1">
-                    Previsão de Término / Devolução: *
+              ) : (
+                <div className="space-y-3 pt-1 bg-[#f8fafc] border border-[#d5dde5] rounded p-3">
+                  {/* Atalhos rápidos de período */}
+                  <div>
+                    <label className="text-[11px] font-bold text-[#003366] uppercase block mb-1.5">
+                      Período do Lote (Atalhos Rápidos):
+                    </label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {[
+                        { label: '1 Mês', months: 1 },
+                        { label: '1 Bimestre (2m)', months: 2 },
+                        { label: '1 Semestre (6m)', months: 6 },
+                      ].map((preset) => (
+                        <button
+                          key={preset.months}
+                          type="button"
+                          onClick={() =>
+                            setBatchEndDate(addMonthsToDateStr(batchStartDate || toDateInputValue(new Date()), preset.months))
+                          }
+                          className={`px-2.5 py-1 rounded text-[11px] font-bold border transition cursor-pointer ${
+                            preset.months === 6
+                              ? 'bg-[#003366] text-white border-[#003366] hover:bg-[#002244]'
+                              : 'bg-white text-[#003366] border-[#b8c2cc] hover:bg-[#eef4fb]'
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Data Início e Data Fim */}
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="text-xs font-bold text-[#333] block mb-1">
+                        Data Início: *
+                      </label>
+                      <input
+                        type="date"
+                        value={batchStartDate}
+                        onChange={(e) => setBatchStartDate(e.target.value)}
+                        required
+                        className="w-full border border-[#ced4da] rounded px-2.5 py-1.5 text-xs font-mono bg-white focus:outline-none focus:border-[#003366]"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-[#333] block mb-1">
+                        Data Fim: *
+                      </label>
+                      <input
+                        type="date"
+                        value={batchEndDate}
+                        onChange={(e) => setBatchEndDate(e.target.value)}
+                        required
+                        className="w-full border border-[#ced4da] rounded px-2.5 py-1.5 text-xs font-mono bg-white focus:outline-none focus:border-[#003366]"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Horário Diário */}
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="text-xs font-bold text-[#333] block mb-1">
+                        Horário Início: *
+                      </label>
+                      <input
+                        type="time"
+                        value={batchStartTime}
+                        onChange={(e) => setBatchStartTime(e.target.value)}
+                        required
+                        className="w-full border border-[#ced4da] rounded px-2.5 py-1.5 text-xs font-mono bg-white focus:outline-none focus:border-[#003366]"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-[#333] block mb-1">
+                        Horário Término: *
+                      </label>
+                      <input
+                        type="time"
+                        value={batchEndTime}
+                        onChange={(e) => setBatchEndTime(e.target.value)}
+                        required
+                        className="w-full border border-[#ced4da] rounded px-2.5 py-1.5 text-xs font-mono bg-white focus:outline-none focus:border-[#003366]"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Dias da Semana */}
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-xs font-bold text-[#333]">
+                        Dias da Semana: *
+                      </label>
+                      <div className="flex items-center gap-2 text-[10px]">
+                        <button
+                          type="button"
+                          onClick={() => setBatchDaysOfWeek([1, 2, 3, 4, 5])}
+                          className="text-[#003366] font-bold hover:underline cursor-pointer"
+                        >
+                          Seg–Sex
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setBatchDaysOfWeek([1, 3, 5])}
+                          className="text-[#003366] font-bold hover:underline cursor-pointer"
+                        >
+                          Seg/Qua/Sex
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setBatchDaysOfWeek([2, 4])}
+                          className="text-[#003366] font-bold hover:underline cursor-pointer"
+                        >
+                          Ter/Qui
+                        </button>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-7 gap-1">
+                      {ISO_WEEKDAYS.map((day) => {
+                        const active = batchDaysOfWeek.includes(day.value);
+                        return (
+                          <button
+                            key={day.value}
+                            type="button"
+                            onClick={() => toggleBatchDay(day.value)}
+                            className={`py-1.5 rounded text-[11px] font-bold border transition cursor-pointer ${
+                              active
+                                ? 'bg-[#003366] text-white border-[#003366]'
+                                : 'bg-white text-[#475569] border-[#ced4da] hover:bg-[#eef4fb]'
+                            }`}
+                          >
+                            {day.short}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Política de conflitos */}
+                  <label className="flex items-start gap-2 text-[11px] text-[#334155] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={batchSkipConflicts}
+                      onChange={(e) => setBatchSkipConflicts(e.target.checked)}
+                      className="mt-0.5 rounded border-[#ced4da]"
+                    />
+                    <span>
+                      <strong>Pular datas com conflito</strong> (reserva todas as datas livres e informa quais já estavam ocupadas)
+                    </span>
                   </label>
-                  <input
-                    type="datetime-local"
-                    value={formEndTime}
-                    onChange={(e) => setFormEndTime(e.target.value)}
-                    required
-                    className="w-full border border-[#ced4da] rounded px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:border-[#003366]"
-                  />
+
+                  {/* Prévia em tempo real */}
+                  <div
+                    className={`rounded px-3 py-2 text-[11px] font-semibold border ${
+                      batchPreviewCount > 0 && batchPreviewCount <= 260
+                        ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                        : 'bg-amber-50 border-amber-300 text-amber-900'
+                    }`}
+                  >
+                    {batchPreviewCount === -1
+                      ? 'Período excede o limite máximo de 1 ano (366 dias).'
+                      : batchPreviewCount > 260
+                      ? `Prévia: ${batchPreviewCount} reservas (o limite máximo por lote é 260).`
+                      : batchPreviewCount > 0
+                      ? `Prévia do lote: serão agendadas até ${batchPreviewCount} reserva(s) (${batchStartTime} às ${batchEndTime}).`
+                      : 'Selecione período e dias da semana válidos para ver a prévia.'}
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* Finalidade / Atividade */}
               <div>
@@ -1237,12 +1574,16 @@ export const ReservationPlanner: React.FC<ReservationPlannerProps> = ({
                   {formSubmitting ? (
                     <>
                       <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      <span>Agendando...</span>
+                      <span>{createMode === 'batch' ? 'Criando Lote...' : 'Agendando...'}</span>
                     </>
                   ) : (
                     <>
                       <CalendarCheck className="w-3.5 h-3.5" />
-                      <span>Confirmar Reserva</span>
+                      <span>
+                        {createMode === 'batch'
+                          ? `Confirmar Lote (${Math.max(0, batchPreviewCount)})`
+                          : 'Confirmar Reserva'}
+                      </span>
                     </>
                   )}
                 </button>

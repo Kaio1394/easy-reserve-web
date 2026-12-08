@@ -22,10 +22,14 @@ function formatTimeRange(start?: string | null, end?: string | null) {
   const s = new Date(start);
   const e = end ? new Date(end) : null;
   const pad = (n: number) => String(n).padStart(2, '0');
-  const dateStr = `${pad(s.getDate())}/${pad(s.getMonth() + 1)}/${s.getFullYear()}`;
+  const startDate = `${pad(s.getDate())}/${pad(s.getMonth() + 1)}/${s.getFullYear()}`;
   const startStr = `${pad(s.getHours())}:${pad(s.getMinutes())}`;
-  const endStr = e ? `${pad(e.getHours())}:${pad(e.getMinutes())}` : '--:--';
-  return `${dateStr} • ${startStr} às ${endStr}`;
+  if (!e) {
+    return `${startDate} ${startStr}`;
+  }
+  const endDate = `${pad(e.getDate())}/${pad(e.getMonth() + 1)}/${e.getFullYear()}`;
+  const endStr = `${pad(e.getHours())}:${pad(e.getMinutes())}`;
+  return `${startDate} ${startStr} até ${endDate} ${endStr}`;
 }
 
 function isWithinPickupWindow(resv: ReservationGetDto): boolean {

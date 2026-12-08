@@ -329,6 +329,28 @@ export interface ReservationCreateDto {
   endTime?: string;
 }
 
+export interface ReservationBatchCreateDto {
+  workspaceId: string;
+  userId?: string;
+  environmentId: string;
+  keyId: string;
+  startDate: string; // YYYY-MM-DD
+  endDate: string; // YYYY-MM-DD
+  startTime: string; // HH:mm
+  endTime: string; // HH:mm
+  daysOfWeek: number[]; // 1=Seg .. 7=Dom
+  purpose?: string;
+  skipConflicts?: boolean;
+}
+
+export interface ReservationBatchResponseDto {
+  totalRequested: number;
+  totalCreated: number;
+  totalSkipped: number;
+  skippedDates: string[];
+  createdReservations: ReservationGetDto[];
+}
+
 export interface ReservationUpdateDto {
   id: string;
   purpose?: string;
