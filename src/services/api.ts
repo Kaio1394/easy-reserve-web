@@ -1,5 +1,6 @@
 import type {
   AdminOverviewDto,
+  AdminPendingApprovalDto,
   AdminWorkspaceSummaryDto,
   AuthMessageResponseDto,
   BugReportCreateDto,
@@ -328,6 +329,15 @@ export const api = {
   admin: {
     getOverview: () => request<AdminOverviewDto>('/admin/overview'),
     getAllUsers: () => request<UserGetDto[]>('/admin/users'),
+    getPendingApprovals: () => request<AdminPendingApprovalDto[]>('/admin/approvals/pending'),
+    approveUserRegistration: (id: string) =>
+      request<UserGetDto>(`/admin/approvals/users/${id}/approve`, {
+        method: 'POST',
+      }),
+    rejectUserRegistration: (id: string) =>
+      request<UserGetDto>(`/admin/approvals/users/${id}/reject`, {
+        method: 'POST',
+      }),
     updateWorkspaceStatus: (id: string, active: boolean) =>
       request<AdminWorkspaceSummaryDto>(`/admin/workspaces/${id}/status`, {
         method: 'PUT',

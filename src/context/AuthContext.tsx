@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import type {
   LoginRequestDto,
   RegisterRequestDto,
+  RegisterResponseDto,
   UserGetDto,
   WorkspaceGetDto,
   WorkspaceModuleGetDto,
@@ -16,7 +17,7 @@ interface AuthContextType {
   token: string | null;
   isAuthenticated: boolean;
   login: (payload: LoginRequestDto) => Promise<void>;
-  register: (payload: RegisterRequestDto) => Promise<void>;
+  register: (payload: RegisterRequestDto) => Promise<RegisterResponseDto>;
   logout: () => void;
   updateCurrentUser: (updatedUser: UserGetDto) => void;
   refreshWorkspace: () => Promise<void>;
@@ -135,6 +136,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const register = useCallback(async (payload: RegisterRequestDto) => {
     const res = await api.auth.register(payload);
+    if (res.pendingApproval || !res.token) {
+      return res;
+    }
+
     localStorage.setItem('sigea_token', res.token);
     localStorage.setItem('sigea_user', JSON.stringify(res.user));
     localStorage.setItem('sigea_workspace', JSON.stringify(res.workspace));
@@ -152,6 +157,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // ignora caso falhe
       }
     }
+    return res;
   }, []);
 
   const logout = useCallback(() => {

@@ -11,6 +11,7 @@ import {
   CalendarCheck,
   CheckCircle2,
   CheckSquare,
+  Clock,
   KeyRound,
   LayoutDashboard,
   Lock,
@@ -70,6 +71,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
   );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pendingNotice, setPendingNotice] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   // Estado Login
@@ -172,6 +174,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setPendingNotice(null);
     setSuccessMsg(null);
     setLoading(true);
 
@@ -187,7 +190,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
         navigate('/painel');
       }
     } catch (err: any) {
-      setError(err.message || 'Falha na autenticação. Verifique suas credenciais.');
+      const msg: string = err?.message || 'Falha na autenticação. Verifique suas credenciais.';
+      if (msg.toLowerCase().includes('aguardando aprovação') || msg.toLowerCase().includes('administrador')) {
+        setPendingNotice(msg);
+      } else {
+        setError(msg);
+      }
     } finally {
       setLoading(false);
     }
@@ -244,6 +252,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setPendingNotice(null);
     setSuccessMsg(null);
 
     if (availableModules.length > 0 && selectedModuleIds.length === 0) {
@@ -254,7 +263,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
     setLoading(true);
 
     try {
-      await register({
+      const res = await register({
         workspaceName: workspaceName.trim(),
         workspaceSlug: workspaceSlug.trim(),
         name: name.trim(),
@@ -265,6 +274,26 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
         cpf: cpf.trim() || undefined,
         moduleIds: selectedModuleIds.length > 0 ? selectedModuleIds : undefined,
       });
+
+      if (res.pendingApproval || !res.token) {
+        setLoginIdentifier(username.trim());
+        setLoginPassword('');
+        setWorkspaceName('');
+        setWorkspaceSlug('');
+        setName('');
+        setUsername('');
+        setCpf('');
+        setEmail('');
+        setPhone('');
+        setPassword('');
+        setMode('login');
+        setPendingNotice(
+          res.message ||
+            'Cadastro recebido com sucesso! Seu acesso está pendente e precisa de aprovação do administrador do sistema antes do primeiro uso.'
+        );
+        return;
+      }
+
       setSuccessMsg('Unidade Gestora, Módulos e Gestor OWNER registrados com sucesso!');
       navigate('/painel');
     } catch (err: any) {
@@ -347,6 +376,16 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'login' }) => 
                   <div>
                     <span className="font-bold block">Falha na Operação:</span>
                     <span>{error}</span>
+                  </div>
+                </div>
+              )}
+
+              {pendingNotice && (
+                <div className="mb-5 bg-amber-50 border-l-4 border-amber-600 p-3.5 text-xs text-amber-950 flex items-start gap-2.5">
+                  <Clock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                  <div>
+                    <span className="font-bold block">Acesso Aguardando Aprovação do Administrador:</span>
+                    <span>{pendingNotice}</span>
                   </div>
                 </div>
               )}

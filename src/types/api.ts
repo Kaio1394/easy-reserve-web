@@ -19,11 +19,14 @@ export interface ErrorResponse {
   timestamp: string;
 }
 
+export type ApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
 export interface WorkspaceGetDto {
   id: string;
   name: string;
   slug: string;
   active: boolean;
+  approvalStatus?: ApprovalStatus;
   keyControlMode?: KeyControlMode;
   requirePickupPin?: boolean;
   createdAt: string;
@@ -54,6 +57,7 @@ export interface UserGetDto {
   cpf?: string;
   role: Role;
   active: boolean;
+  approvalStatus?: ApprovalStatus;
   createdAt: string;
   updatedAt: string;
 }
@@ -117,8 +121,10 @@ export interface RegisterRequestDto {
 export interface RegisterResponseDto {
   workspace: WorkspaceGetDto;
   user: UserGetDto;
-  token: string;
+  token: string | null;
   expiresIn: number;
+  pendingApproval?: boolean;
+  message?: string;
 }
 
 export interface ForgotPasswordRequestDto {
@@ -471,11 +477,28 @@ export interface BugReportGetDto {
   updatedAt: string;
 }
 
+export interface AdminPendingApprovalDto {
+  userId: string;
+  userName: string;
+  username: string;
+  email: string;
+  phone?: string | null;
+  cpf?: string | null;
+  role: Role;
+  userApprovalStatus: ApprovalStatus;
+  workspaceId: string;
+  workspaceName: string;
+  workspaceSlug: string;
+  workspaceApprovalStatus: ApprovalStatus;
+  requestedAt: string;
+}
+
 export interface AdminWorkspaceSummaryDto {
   id: string;
   name: string;
   slug: string;
   active: boolean;
+  approvalStatus?: ApprovalStatus;
   keyControlMode: KeyControlMode;
   requirePickupPin: boolean;
   createdAt: string;
@@ -511,5 +534,6 @@ export interface AdminOverviewDto {
   openBugReports: number;
   inProgressBugReports: number;
   resolvedBugReports: number;
+  pendingApprovalsCount?: number;
   workspaces: AdminWorkspaceSummaryDto[];
 }

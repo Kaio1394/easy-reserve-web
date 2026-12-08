@@ -5,6 +5,7 @@ import { api } from '../services/api';
 import { APP_VERSION } from '../version';
 import type {
   AdminOverviewDto,
+  AdminPendingApprovalDto,
   BugReportGetDto,
   BugReportStatus,
   UserGetDto,
@@ -31,10 +32,12 @@ import {
   Search,
   Shield,
   TrendingUp,
+  UserCheck,
+  UserX,
   Users,
 } from 'lucide-react';
 
-type AdminTab = 'overview' | 'workspaces' | 'users' | 'bugs';
+type AdminTab = 'overview' | 'approvals' | 'workspaces' | 'users' | 'bugs';
 
 function formatDate(iso?: string | null) {
   if (!iso) return '—';
@@ -130,12 +133,14 @@ export const SuperAdminDashboardPage: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [overview, setOverview] = useState<AdminOverviewDto | null>(null);
+  const [pendingApprovals, setPendingApprovals] = useState<AdminPendingApprovalDto[]>([]);
   const [allUsers, setAllUsers] = useState<UserGetDto[]>([]);
   const [bugs, setBugs] = useState<BugReportGetDto[]>([]);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [processingApprovalId, setProcessingApprovalId] = useState<string | null>(null);
 
   // Filtros - Workspaces
   const [wsSearch, setWsSearch] = useState('');
@@ -160,14 +165,16 @@ export const SuperAdminDashboardPage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const [ov, usr, bgs] = await Promise.all([
+      const [ov, usr, bgs, pend] = await Promise.all([
         api.admin.getOverview(),
         api.admin.getAllUsers(),
         api.admin.getBugReports(),
+        api.admin.getPendingApprovals(),
       ]);
       setOverview(ov);
       setAllUsers(usr);
       setBugs(bgs);
+      setPendingApprovals(pend);
       const drafts: Record<string, { status: BugReportStatus; adminNotes: string }> = {};
       for (const b of bgs) {
         drafts[b.id] = {
@@ -267,6 +274,46 @@ export const SuperAdminDashboardPage: React.FC = () => {
       setError(err?.message || 'Erro ao atualizar status do usuário.');
     } finally {
       setUpdatingUserId(null);
+    }
+  };
+
+  const handleApproveRegistration = async (item: AdminPendingApprovalDto) => {
+    const confirmed = window.confirm(
+      `Aprovar o cadastro de "${item.userName}" (@${item.username}) e liberar o acesso da unidade "${item.workspaceName}"?`
+    );
+    if (!confirmed) return;
+
+    setProcessingApprovalId(item.userId);
+    setError(null);
+    try {
+      await api.admin.approveUserRegistration(item.userId);
+      showNotice(
+        `Cadastro de "${item.userName}" (${item.workspaceName}) aprovado! O acesso já está liberado e o usuário foi notificado por e-mail.`
+      );
+      await loadAll();
+    } catch (err: any) {
+      setError(err?.message || 'Erro ao aprovar o cadastro.');
+    } finally {
+      setProcessingApprovalId(null);
+    }
+  };
+
+  const handleRejectRegistration = async (item: AdminPendingApprovalDto) => {
+    const confirmed = window.confirm(
+      `Recusar a solicitação de cadastro de "${item.userName}" (${item.workspaceName})? A conta continuará bloqueada.`
+    );
+    if (!confirmed) return;
+
+    setProcessingApprovalId(item.userId);
+    setError(null);
+    try {
+      await api.admin.rejectUserRegistration(item.userId);
+      showNotice(`Solicitação de "${item.userName}" (${item.workspaceName}) marcada como recusada.`);
+      await loadAll();
+    } catch (err: any) {
+      setError(err?.message || 'Erro ao recusar o cadastro.');
+    } finally {
+      setProcessingApprovalId(null);
     }
   };
 
@@ -412,6 +459,12 @@ export const SuperAdminDashboardPage: React.FC = () => {
               icon: <BarChart3 className="w-4 h-4" />,
             },
             {
+              id: 'approvals' as AdminTab,
+              label: 'Aprovações de Acesso',
+              icon: <UserCheck className="w-4 h-4" />,
+              badge: pendingApprovals.length,
+            },
+            {
               id: 'workspaces' as AdminTab,
               label: `Workspaces (${overview?.totalWorkspaces ?? 0})`,
               icon: <Building2 className="w-4 h-4" />,
@@ -479,6 +532,29 @@ export const SuperAdminDashboardPage: React.FC = () => {
             {/* ABA 1: VISÃO GERAL & MÉTRICAS */}
             {activeTab === 'overview' && overview && (
               <div className="space-y-5">
+                {pendingApprovals.length > 0 && (
+                  <div className="bg-amber-50 border border-amber-300 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-start gap-3">
+                      <Clock className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+                      <div>
+                        <p className="text-xs font-bold text-amber-950">
+                          {pendingApprovals.length} cadastro(s) aguardando aprovação para liberar o acesso
+                        </p>
+                        <p className="text-[11px] text-amber-800 mt-0.5">
+                          Novos usuários/unidades permanecem bloqueados até a validação na aba de Aprovações de Acesso.
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('approvals')}
+                      className="px-3.5 py-2 rounded bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold whitespace-nowrap transition cursor-pointer"
+                    >
+                      Analisar Solicitações ({pendingApprovals.length})
+                    </button>
+                  </div>
+                )}
+
                 {/* Cards Principais de KPI */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   <div className="bg-white border border-[#b8c2cc] rounded-lg p-4 shadow-2xs">
@@ -771,6 +847,118 @@ export const SuperAdminDashboardPage: React.FC = () => {
               </div>
             )}
 
+            {/* ABA DE APROVAÇÕES PENDENTES */}
+            {activeTab === 'approvals' && (
+              <div className="bg-white border border-[#b8c2cc] rounded-lg overflow-hidden">
+                <div className="bg-[#f8f9fa] px-4 py-3.5 border-b border-[#d5dde5] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-bold text-[#003366]">
+                      Solicitações de Cadastro Aguardando Aprovação
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      Aprove ou recuse novos cadastros. Ao aprovar, o usuário e o workspace são ativados e notificados por e-mail.
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold self-start sm:self-auto">
+                    <Clock className="w-3.5 h-3.5" />
+                    {pendingApprovals.length} pendente(s)
+                  </span>
+                </div>
+
+                {pendingApprovals.length === 0 ? (
+                  <div className="p-12 text-center space-y-2">
+                    <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto" />
+                    <p className="text-sm font-bold text-slate-700">
+                      Nenhuma solicitação pendente de aprovação
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      Todos os cadastros recebidos até o momento já foram analisados.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="bg-[#f1f5f9] text-slate-600 border-b border-[#d5dde5]">
+                          <th className="py-2.5 px-4 font-bold">Solicitante (Gestor)</th>
+                          <th className="py-2.5 px-3 font-bold">Contato / CPF</th>
+                          <th className="py-2.5 px-3 font-bold">Unidade / Workspace</th>
+                          <th className="py-2.5 px-3 font-bold">Data do Cadastro</th>
+                          <th className="py-2.5 px-3 font-bold">Status</th>
+                          <th className="py-2.5 px-4 font-bold text-right">Decisão</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#e2e8f0]">
+                        {pendingApprovals.map((item) => {
+                          const busy = processingApprovalId === item.userId;
+                          return (
+                            <tr key={item.userId} className="hover:bg-amber-50/40">
+                              <td className="py-3.5 px-4">
+                                <p className="font-bold text-slate-800">{item.userName}</p>
+                                <p className="text-[11px] font-mono text-slate-500">
+                                  @{item.username} • {roleLabel(item.role)}
+                                </p>
+                              </td>
+                              <td className="py-3.5 px-3">
+                                <a
+                                  href={`mailto:${item.email}`}
+                                  className="text-[#003366] hover:underline font-medium block"
+                                >
+                                  {item.email}
+                                </a>
+                                <p className="text-[11px] text-slate-500">
+                                  {[item.phone, item.cpf ? `CPF: ${item.cpf}` : null]
+                                    .filter(Boolean)
+                                    .join(' • ') || '—'}
+                                </p>
+                              </td>
+                              <td className="py-3.5 px-3">
+                                <p className="font-bold text-slate-800">{item.workspaceName}</p>
+                                <p className="text-[11px] font-mono text-slate-500">
+                                  {item.workspaceSlug}
+                                </p>
+                              </td>
+                              <td className="py-3.5 px-3 text-slate-600">
+                                {formatDateTime(item.requestedAt)}
+                              </td>
+                              <td className="py-3.5 px-3">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border bg-amber-50 text-amber-800 border-amber-300 text-[11px] font-bold">
+                                  <Clock className="w-3 h-3" />
+                                  Aguardando Aprovação
+                                </span>
+                              </td>
+                              <td className="py-3.5 px-4 text-right">
+                                <div className="inline-flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => handleApproveRegistration(item)}
+                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-700 transition cursor-pointer disabled:opacity-50"
+                                  >
+                                    <UserCheck className="w-3.5 h-3.5" />
+                                    <span>Aprovar Acesso</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => handleRejectRegistration(item)}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-[11px] font-bold bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 transition cursor-pointer disabled:opacity-50"
+                                  >
+                                    <UserX className="w-3.5 h-3.5" />
+                                    <span>Recusar</span>
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* ABA 2: WORKSPACES */}
             {activeTab === 'workspaces' && (
               <div className="bg-white border border-[#b8c2cc] rounded-lg overflow-hidden">
@@ -916,15 +1104,25 @@ export const SuperAdminDashboardPage: React.FC = () => {
                               </div>
                             </td>
                             <td className="py-3 px-3">
-                              <span
-                                className={`inline-flex items-center px-2 py-0.5 rounded border text-[11px] font-bold ${
-                                  ws.active
-                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                    : 'bg-rose-50 text-rose-700 border-rose-200'
-                                }`}
-                              >
-                                {ws.active ? 'Ativo' : 'Suspenso'}
-                              </span>
+                              {ws.approvalStatus === 'PENDING' ? (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded border text-[11px] font-bold bg-amber-50 text-amber-800 border-amber-300">
+                                  Pendente Aprovação
+                                </span>
+                              ) : ws.approvalStatus === 'REJECTED' && !ws.active ? (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded border text-[11px] font-bold bg-rose-50 text-rose-700 border-rose-200">
+                                  Recusado
+                                </span>
+                              ) : (
+                                <span
+                                  className={`inline-flex items-center px-2 py-0.5 rounded border text-[11px] font-bold ${
+                                    ws.active
+                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                      : 'bg-rose-50 text-rose-700 border-rose-200'
+                                  }`}
+                                >
+                                  {ws.active ? 'Ativo' : 'Suspenso'}
+                                </span>
+                              )}
                             </td>
                             <td className="py-3 px-4 text-right">
                               <button
@@ -1061,15 +1259,25 @@ export const SuperAdminDashboardPage: React.FC = () => {
                             </td>
                             <td className="py-3 px-3 text-slate-600">{formatDate(u.createdAt)}</td>
                             <td className="py-3 px-3">
-                              <span
-                                className={`inline-flex px-2 py-0.5 rounded border text-[11px] font-bold ${
-                                  u.active
-                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                    : 'bg-rose-50 text-rose-700 border-rose-200'
-                                }`}
-                              >
-                                {u.active ? 'Ativo' : 'Inativo'}
-                              </span>
+                              {u.approvalStatus === 'PENDING' ? (
+                                <span className="inline-flex px-2 py-0.5 rounded border text-[11px] font-bold bg-amber-50 text-amber-800 border-amber-300">
+                                  Pendente
+                                </span>
+                              ) : u.approvalStatus === 'REJECTED' && !u.active ? (
+                                <span className="inline-flex px-2 py-0.5 rounded border text-[11px] font-bold bg-rose-50 text-rose-700 border-rose-200">
+                                  Recusado
+                                </span>
+                              ) : (
+                                <span
+                                  className={`inline-flex px-2 py-0.5 rounded border text-[11px] font-bold ${
+                                    u.active
+                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                      : 'bg-rose-50 text-rose-700 border-rose-200'
+                                  }`}
+                                >
+                                  {u.active ? 'Ativo' : 'Inativo'}
+                                </span>
+                              )}
                             </td>
                             <td className="py-3 px-4 text-right">
                               {u.role === 'SUPER_ADMIN' ? (
