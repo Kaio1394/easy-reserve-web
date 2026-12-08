@@ -3,8 +3,10 @@ import { api } from '../services/api';
 import type { ChatMessageDto } from '../types/api';
 import {
   AlertCircle,
+  BookOpen,
   Bot,
   CheckCircle2,
+  ExternalLink,
   Loader2,
   Maximize2,
   MessageSquare,
@@ -31,11 +33,13 @@ interface UiMessage {
   error?: boolean;
 }
 
+const MANUAL_URL = 'https://easy-reserve-manual.72-60-158-216.sslip.io';
+
 const QUICK_PROMPTS = [
   'Quais salas estão livres hoje?',
-  'Recomende uma sala com ar-condicionado',
+  'Como preparo minha unidade passo a passo?',
+  'Como funciona o controle de chaves na portaria?',
   'Quais são minhas reservas ativas?',
-  'Reservar sala amanhã das 14h às 16h',
 ];
 
 function formatTimeNow(): string {
@@ -48,10 +52,42 @@ function formatTimeNow(): string {
 function renderFormattedText(text: string): React.ReactNode {
   const lines = text.split('\n');
   return lines.map((line, lineIdx) => {
-    const parts = line.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+    const parts = line.split(/(\[[^\]]+\]\(https?:\/\/[^\s)]+\)|\*\*[^*]+\*\*|`[^`]+`|https?:\/\/[^\s)]+)/g);
     return (
       <React.Fragment key={lineIdx}>
         {parts.map((part, pIdx) => {
+          const mdLink = part.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/);
+          if (mdLink) {
+            return (
+              <a
+                key={pIdx}
+                href={mdLink[2]}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline font-semibold text-sky-700 hover:text-sky-900 inline-flex items-center gap-0.5"
+              >
+                <span>{mdLink[1]}</span>
+                <ExternalLink className="w-2.5 h-2.5 inline shrink-0" />
+              </a>
+            );
+          }
+          if (part.startsWith('http://') || part.startsWith('https://')) {
+            const cleanUrl = part.replace(/[.,;:!?]+$/, '');
+            const trailing = part.slice(cleanUrl.length);
+            return (
+              <React.Fragment key={pIdx}>
+                <a
+                  href={cleanUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline font-semibold text-sky-700 hover:text-sky-900 break-all"
+                >
+                  {cleanUrl}
+                </a>
+                {trailing}
+              </React.Fragment>
+            );
+          }
           if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
             return (
               <strong key={pIdx} className="font-bold">
@@ -87,7 +123,7 @@ export const ChatbotAssistant: React.FC<ChatbotAssistantProps> = ({
     role: 'assistant',
     content: `Olá${userName ? `, **${userName.split(' ')[0]}**` : ''}! Sou o **Assistente Virtual do Reserva Fácil**${
       workspaceName ? ` (**${workspaceName}**)` : ''
-    }.\n\nPosso consultar horários livres, recomendar a melhor sala e criar ou cancelar reservas por aqui.\n\nComo posso ajudar?`,
+    }.\n\nPosso consultar horários livres, criar ou cancelar reservas e **tirar qualquer dúvida sobre como usar o sistema** com base no [Manual do Usuário](${MANUAL_URL}).\n\nComo posso ajudar?`,
     timestamp: formatTimeNow(),
   });
 
@@ -222,6 +258,16 @@ export const ChatbotAssistant: React.FC<ChatbotAssistantProps> = ({
             </div>
 
             <div className="flex items-center gap-1 shrink-0">
+              <a
+                href={MANUAL_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Abrir Manual do Usuário completo"
+                className="p-1.5 rounded hover:bg-[#002244] text-[#cce0f5] hover:text-white transition cursor-pointer inline-flex items-center gap-1 text-[10px] font-semibold"
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Manual</span>
+              </a>
               <button
                 type="button"
                 onClick={handleReset}
@@ -361,7 +407,7 @@ export const ChatbotAssistant: React.FC<ChatbotAssistantProps> = ({
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
               disabled={sending}
-              placeholder="Pergunte sobre horários ou peça uma reserva..."
+              placeholder="Tire dúvidas sobre o sistema ou peça uma reserva..."
               className="flex-1 resize-none border border-[#ced4da] rounded-lg px-2.5 py-2 text-xs text-[#1f2933] focus:outline-none focus:border-[#003366] disabled:bg-slate-50 max-h-24"
             />
             <button
