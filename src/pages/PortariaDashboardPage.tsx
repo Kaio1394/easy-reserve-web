@@ -57,6 +57,7 @@ export const PortariaDashboardPage: React.FC = () => {
   const [keys, setKeys] = useState<KeyGetDto[]>([]);
   const [reservations, setReservations] = useState<ReservationGetDto[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [bugModalOpen, setBugModalOpen] = useState(false);
@@ -83,28 +84,36 @@ export const PortariaDashboardPage: React.FC = () => {
   const requirePin = Boolean(workspace?.requirePickupPin);
   const canReturnToManagement = user?.role === 'ADMIN' || user?.role === 'OWNER';
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      await refreshWorkspace();
-      const [envList, keyList, resvList] = await Promise.all([
-        api.environments.findAll(),
-        api.keys.findAll(),
-        api.reservations.findAll(),
-      ]);
-      setEnvironments(envList);
-      setKeys(keyList);
-      setReservations(resvList);
-    } catch (err: any) {
-      setError(err?.message || 'Erro ao carregar dados do balcão da portaria.');
-    } finally {
-      setLoading(false);
-    }
-  }, [refreshWorkspace]);
+  const loadData = useCallback(
+    async (isInitial = false) => {
+      if (isInitial) {
+        setLoading(true);
+      } else {
+        setRefreshing(true);
+      }
+      setError(null);
+      try {
+        await refreshWorkspace();
+        const [envList, keyList, resvList] = await Promise.all([
+          api.environments.findAll(),
+          api.keys.findAll(),
+          api.reservations.findAll(),
+        ]);
+        setEnvironments(envList);
+        setKeys(keyList);
+        setReservations(resvList);
+      } catch (err: any) {
+        setError(err?.message || 'Erro ao carregar dados do balcão da portaria.');
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [refreshWorkspace]
+  );
 
   useEffect(() => {
-    loadData();
+    loadData(true);
   }, [loadData]);
 
   const stopCamera = useCallback(() => {
@@ -328,11 +337,11 @@ export const PortariaDashboardPage: React.FC = () => {
 
             <button
               type="button"
-              onClick={loadData}
-              disabled={loading}
+              onClick={() => loadData(false)}
+              disabled={loading || refreshing}
               className="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white border border-white/15 px-2.5 py-1.5 rounded text-xs font-semibold transition cursor-pointer"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${loading || refreshing ? 'animate-spin' : ''}`} />
               <span className="hidden md:inline">Atualizar</span>
             </button>
 

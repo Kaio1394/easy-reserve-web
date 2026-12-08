@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type {
   LoginRequestDto,
   RegisterRequestDto,
@@ -56,18 +56,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.getItem('sigea_token')
   );
 
-  const refreshWorkspace = async () => {
+  const refreshWorkspace = useCallback(async () => {
     if (!token || !user || user.role === 'SUPER_ADMIN') return;
     try {
       const fresh = await api.workspaces.getCurrent();
       if (fresh) {
-        setWorkspace(fresh);
+        setWorkspace((prev) =>
+          prev && JSON.stringify(prev) === JSON.stringify(fresh) ? prev : fresh
+        );
         localStorage.setItem('sigea_workspace', JSON.stringify(fresh));
       }
     } catch {
       // ignora caso falhe
     }
-  };
+  }, [token, user]);
 
   useEffect(() => {
     if (token && user && user.role !== 'SUPER_ADMIN') {
@@ -96,7 +98,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [token, user]);
 
-  const login = async (payload: LoginRequestDto) => {
+  const login = useCallback(async (payload: LoginRequestDto) => {
     const res = await api.auth.login(payload);
     localStorage.setItem('sigea_token', res.token);
     localStorage.setItem('sigea_user', JSON.stringify(res.user));
@@ -129,9 +131,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // ignora caso falhe
       }
     }
-  };
+  }, []);
 
-  const register = async (payload: RegisterRequestDto) => {
+  const register = useCallback(async (payload: RegisterRequestDto) => {
     const res = await api.auth.register(payload);
     localStorage.setItem('sigea_token', res.token);
     localStorage.setItem('sigea_user', JSON.stringify(res.user));
@@ -150,9 +152,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // ignora caso falhe
       }
     }
-  };
+  }, []);
 
-  const logout = () => {
+  const logout = useCallback(() => {
     localStorage.removeItem('sigea_token');
     localStorage.removeItem('sigea_user');
     localStorage.removeItem('sigea_workspace');
@@ -161,7 +163,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(null);
     setWorkspace(null);
     setWorkspaceModules([]);
-  };
+  }, []);
 
   useEffect(() => {
     const handleSessionExpired = () => {
@@ -169,12 +171,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
     window.addEventListener('sigea:session-expired', handleSessionExpired);
     return () => window.removeEventListener('sigea:session-expired', handleSessionExpired);
-  }, []);
+  }, [logout]);
 
-  const updateCurrentUser = (updatedUser: UserGetDto) => {
+  const updateCurrentUser = useCallback((updatedUser: UserGetDto) => {
     setUser(updatedUser);
     localStorage.setItem('sigea_user', JSON.stringify(updatedUser));
-  };
+  }, []);
 
   const workspaceSlug =
     workspace?.slug ||
@@ -182,22 +184,36 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     extractSlugFromJwt(token) ||
     null;
 
+  const contextValue = useMemo<AuthContextType>(
+    () => ({
+      user,
+      workspace,
+      workspaceSlug,
+      workspaceModules,
+      token,
+      isAuthenticated: Boolean(token && user),
+      login,
+      register,
+      logout,
+      updateCurrentUser,
+      refreshWorkspace,
+    }),
+    [
+      user,
+      workspace,
+      workspaceSlug,
+      workspaceModules,
+      token,
+      login,
+      register,
+      logout,
+      updateCurrentUser,
+      refreshWorkspace,
+    ]
+  );
+
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        workspace,
-        workspaceSlug,
-        workspaceModules,
-        token,
-        isAuthenticated: Boolean(token && user),
-        login,
-        register,
-        logout,
-        updateCurrentUser,
-        refreshWorkspace,
-      }}
-    >
+    <AuthContext.Provider value={contextValue}>
       {children}
     </AuthContext.Provider>
   );
