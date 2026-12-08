@@ -583,7 +583,9 @@ export const ManagementDashboardPage: React.FC = () => {
       setResvStartTime('');
       setResvEndTime('');
       showSuccess(
-        created.keyAvailable
+        isReceptionMode && requirePin && created.pickupPin
+          ? `Reserva confirmada! PIN de retirada na portaria: ${created.pickupPin} (também enviado por e-mail).`
+          : created.keyAvailable
           ? `Reserva agendada com sucesso! A chave "${created.keyCode}" permanece DISPONÍVEL na portaria até o horário de início.`
           : `Reserva confirmada! A chave "${created.keyCode}" agora está com status EM USO.`
       );
@@ -2001,6 +2003,8 @@ export const ManagementDashboardPage: React.FC = () => {
             showSuccess={showSuccess}
             setError={setError}
             isAdminOrOwner={true}
+            isReceptionMode={isReceptionMode}
+            requirePickupPin={requirePin}
             initialEnvironmentId={resvEnvId}
           />
         </div>

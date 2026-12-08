@@ -41,6 +41,8 @@ export interface ReservationPlannerProps {
   showSuccess: (msg: string) => void;
   setError: (msg: string | null) => void;
   isAdminOrOwner?: boolean;
+  isReceptionMode?: boolean;
+  requirePickupPin?: boolean;
   initialEnvironmentId?: string;
 }
 
@@ -141,6 +143,8 @@ export const ReservationPlanner: React.FC<ReservationPlannerProps> = ({
   showSuccess,
   setError,
   isAdminOrOwner = false,
+  isReceptionMode = false,
+  requirePickupPin = false,
   initialEnvironmentId,
 }) => {
   // Controle de Visualização
@@ -266,7 +270,7 @@ export const ReservationPlanner: React.FC<ReservationPlannerProps> = ({
     setFormError(null);
 
     try {
-      await api.reservations.create({
+      const created = await api.reservations.create({
         workspaceId: currentUser.workspaceId,
         environmentId: formEnvId,
         keyId: formKeyId,
@@ -277,7 +281,13 @@ export const ReservationPlanner: React.FC<ReservationPlannerProps> = ({
       });
 
       setIsCreateModalOpen(false);
-      showSuccess('Reserva confirmada com sucesso no calendário!');
+      if (isReceptionMode && requirePickupPin && created.pickupPin) {
+        showSuccess(
+          `Reserva confirmada! PIN de retirada na portaria: ${created.pickupPin} (também enviado por e-mail).`
+        );
+      } else {
+        showSuccess('Reserva confirmada com sucesso no calendário!');
+      }
       await onRefresh();
     } catch (err: any) {
       setFormError(err.message || 'Erro ao realizar reserva.');
@@ -1010,6 +1020,18 @@ export const ReservationPlanner: React.FC<ReservationPlannerProps> = ({
                             <KeyRound className="w-3.5 h-3.5 text-[#6c757d]" />
                             Chave: {resv.keyCode}
                           </span>
+                          {isReceptionMode &&
+                            requirePickupPin &&
+                            isActive &&
+                            resv.keyCustodyStatus === 'PENDING_PICKUP' &&
+                            resv.pickupPin && (
+                              <span
+                                title="PIN de retirada na portaria"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 border border-amber-300 text-amber-900 font-mono font-bold text-[11px]"
+                              >
+                                PIN: {resv.pickupPin}
+                              </span>
+                            )}
                         </div>
 
                         {resv.purpose && (
@@ -1033,7 +1055,9 @@ export const ReservationPlanner: React.FC<ReservationPlannerProps> = ({
                         <span>Detalhes</span>
                       </button>
 
-                      {isActive && (currentUser?.id === resv.userId || isAdminOrOwner) && (
+                      {isActive &&
+                        (isAdminOrOwner ||
+                          (currentUser?.id === resv.userId && !isReceptionMode)) && (
                         <button
                           type="button"
                           onClick={(e) => {
@@ -1308,17 +1332,24 @@ export const ReservationPlanner: React.FC<ReservationPlannerProps> = ({
                   </div>
                 )}
 
-                {detailModalReservation.pickupPin &&
+                {isReceptionMode &&
+                  requirePickupPin &&
+                  detailModalReservation.pickupPin &&
+                  detailModalReservation.status === 'ACTIVE' &&
                   detailModalReservation.keyCustodyStatus === 'PENDING_PICKUP' && (
-                    <div className="p-3 rounded-md bg-blue-50 border border-blue-200 text-center">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#003366] block">
-                        PIN de Retirada na Portaria
+                    <div className="p-3 rounded-md bg-amber-50 border border-amber-300 text-center">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-amber-900 block">
+                        {isAdminOrOwner && currentUser?.id !== detailModalReservation.userId
+                          ? 'PIN de Retirada do Usuário (Suporte Gestão)'
+                          : 'PIN de Retirada na Portaria'}
                       </span>
                       <span className="font-mono text-2xl font-extrabold tracking-[0.35em] text-[#002244]">
                         {detailModalReservation.pickupPin}
                       </span>
                       <span className="block text-[10px] text-slate-600 mt-0.5">
-                        Informe este código ao retirar a chave física no balcão.
+                        {isAdminOrOwner && currentUser?.id !== detailModalReservation.userId
+                          ? 'Visível apenas para Proprietário/Admin caso o usuário perca o e-mail.'
+                          : 'Informe este código ao retirar a chave física no balcão (também enviado por e-mail).'}
                       </span>
                     </div>
                   )}

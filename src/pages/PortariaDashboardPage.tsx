@@ -649,6 +649,18 @@ export const PortariaDashboardPage: React.FC = () => {
                               <span className="font-bold text-sm text-slate-900">
                                 {r.environmentName}
                               </span>
+                              {isReceptionMode &&
+                                requirePin &&
+                                canReturnToManagement &&
+                                !isPickedUp &&
+                                r.pickupPin && (
+                                  <span
+                                    title="PIN de retirada visível apenas para Proprietário/Admin"
+                                    className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 font-mono text-[11px] font-bold"
+                                  >
+                                    PIN: {r.pickupPin}
+                                  </span>
+                                )}
                               {isOverdue && (
                                 <span className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold uppercase">
                                   DEVOLUÇÃO ATRASADA

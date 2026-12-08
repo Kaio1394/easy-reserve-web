@@ -46,6 +46,7 @@ import {
 export const CommonDashboardPage: React.FC = () => {
   const { user, workspace } = useAuth();
   const isReceptionMode = workspace?.keyControlMode === 'RECEPTION';
+  const requirePin = Boolean(workspace?.requirePickupPin);
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
 
   const [environments, setEnvironments] = useState<EnvironmentGetDto[]>([]);
@@ -193,7 +194,9 @@ export const CommonDashboardPage: React.FC = () => {
       setResvStartTime('');
       setResvEndTime('');
       showSuccess(
-        created.keyAvailable
+        isReceptionMode && requirePin && created.pickupPin
+          ? `Reserva confirmada! Seu PIN de retirada na portaria é ${created.pickupPin} (também enviado por e-mail).`
+          : created.keyAvailable
           ? `Reserva agendada com sucesso! A chave "${created.keyCode}" permanece DISPONÍVEL na portaria até o horário de início.`
           : `Reserva confirmada! A chave "${created.keyCode}" agora está com status EM USO.`
       );
@@ -876,6 +879,8 @@ export const CommonDashboardPage: React.FC = () => {
             showSuccess={showSuccess}
             setError={setError}
             isAdminOrOwner={false}
+            isReceptionMode={isReceptionMode}
+            requirePickupPin={requirePin}
             initialEnvironmentId={resvEnvId}
           />
         </div>
