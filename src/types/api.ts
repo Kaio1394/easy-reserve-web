@@ -147,6 +147,7 @@ export interface EnvironmentGetDto {
   name: string;
   description?: string;
   capacity?: number;
+  requiresApproval?: boolean;
   active: boolean;
   createdAt: string;
   updatedAt: string;
@@ -157,6 +158,7 @@ export interface EnvironmentCreateDto {
   name: string;
   description?: string;
   capacity?: number;
+  requiresApproval?: boolean;
 }
 
 export interface EnvironmentUpdateDto {
@@ -164,6 +166,7 @@ export interface EnvironmentUpdateDto {
   name?: string;
   description?: string;
   capacity?: number;
+  requiresApproval?: boolean;
   active?: boolean;
 }
 
@@ -286,7 +289,7 @@ export interface WorkspaceModuleUpdateDto {
   active: boolean;
 }
 
-export type ReservationStatus = 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
+export type ReservationStatus = 'PENDING_APPROVAL' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
 
 export interface ReservationGetDto {
   id: string;

@@ -287,6 +287,15 @@ export const api = {
       request<ReservationGetDto>(`/reservations/${id}/return`, {
         method: 'POST',
       }),
+    approve: (id: string) =>
+      request<ReservationGetDto>(`/reservations/${id}/approve`, {
+        method: 'POST',
+      }),
+    reject: (id: string, reason?: string) =>
+      request<ReservationGetDto>(
+        `/reservations/${id}/reject${reason ? `?reason=${encodeURIComponent(reason)}` : ''}`,
+        { method: 'POST' }
+      ),
   },
 
   reservationHistories: {

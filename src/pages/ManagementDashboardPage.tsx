@@ -107,6 +107,7 @@ export const ManagementDashboardPage: React.FC = () => {
   const [envName, setEnvName] = useState('');
   const [envDescription, setEnvDescription] = useState('');
   const [envCapacity, setEnvCapacity] = useState('');
+  const [envRequiresApproval, setEnvRequiresApproval] = useState(false);
 
   // Form Cadastrar/Editar Elemento no Catálogo (MOD-03 — SEM quantidade, pois quantidade é por ambiente)
   const [editingCatalogResId, setEditingCatalogResId] = useState<string | null>(null);
@@ -227,6 +228,7 @@ export const ManagementDashboardPage: React.FC = () => {
           name: envName.trim(),
           description: envDescription.trim() || undefined,
           capacity: envCapacity ? Number(envCapacity) : undefined,
+          requiresApproval: envRequiresApproval,
         });
         showSuccess('Ambiente atualizado com sucesso.');
       } else {
@@ -235,6 +237,7 @@ export const ManagementDashboardPage: React.FC = () => {
           name: envName.trim(),
           description: envDescription.trim() || undefined,
           capacity: envCapacity ? Number(envCapacity) : undefined,
+          requiresApproval: envRequiresApproval,
         });
         showSuccess('Ambiente físico cadastrado com sucesso.');
       }
@@ -250,6 +253,7 @@ export const ManagementDashboardPage: React.FC = () => {
     setEnvName(env.name);
     setEnvDescription(env.description || '');
     setEnvCapacity(env.capacity ? String(env.capacity) : '');
+    setEnvRequiresApproval(Boolean(env.requiresApproval));
   };
 
   const resetEnvForm = () => {
@@ -257,6 +261,7 @@ export const ManagementDashboardPage: React.FC = () => {
     setEnvName('');
     setEnvDescription('');
     setEnvCapacity('');
+    setEnvRequiresApproval(false);
   };
 
   const handleDeleteEnvironment = async (id: string) => {
@@ -1438,6 +1443,15 @@ export const ManagementDashboardPage: React.FC = () => {
                     placeholder="ex: 40"
                     className="w-40 border border-[#ced4da] rounded px-3 py-1.5 text-xs font-mono focus:outline-none focus:border-[#003366]"
                   />
+                  <label className="inline-flex items-center gap-2 text-xs text-[#333] cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={envRequiresApproval}
+                      onChange={(e) => setEnvRequiresApproval(e.target.checked)}
+                      className="rounded border-[#ced4da] text-[#003366] focus:ring-[#003366]"
+                    />
+                    <span className="font-semibold">Exige aprovação de ADMIN/OWNER</span>
+                  </label>
                   <button
                     type="submit"
                     className="flex items-center gap-1.5 px-5 py-1.5 bg-[#003366] hover:bg-[#002244] text-white font-bold rounded text-xs uppercase tracking-wider transition cursor-pointer"
@@ -1977,6 +1991,76 @@ export const ManagementDashboardPage: React.FC = () => {
       {/* =================================================================== */}
       {activeTab === 'reservations' && (
         <div className="space-y-5">
+          {reservations.filter((r) => r.status === 'PENDING_APPROVAL').length > 0 && (
+            <div className="bg-amber-50 border border-amber-300 rounded overflow-hidden shadow-xs">
+              <div className="bg-amber-600 text-white px-4 py-2.5 flex items-center justify-between">
+                <span className="text-xs font-bold uppercase tracking-wide">
+                  Reservas Aguardando Aprovação (Em Análise) —{' '}
+                  {reservations.filter((r) => r.status === 'PENDING_APPROVAL').length}
+                </span>
+              </div>
+              <div className="divide-y divide-amber-200">
+                {reservations
+                  .filter((r) => r.status === 'PENDING_APPROVAL')
+                  .map((r) => (
+                    <div
+                      key={r.id}
+                      className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white"
+                    >
+                      <div className="text-xs space-y-0.5">
+                        <div className="font-bold text-[#003366]">
+                          {r.environmentName}{' '}
+                          <span className="ml-1.5 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-bold">
+                            EM ANÁLISE
+                          </span>
+                        </div>
+                        <div className="text-[#475569]">
+                          Solicitante: <strong>{r.userName}</strong> • Chave:{' '}
+                          <code className="font-mono">{r.keyCode}</code>
+                        </div>
+                        <div className="text-[#475569] font-mono text-[11px]">
+                          {new Date(r.startTime).toLocaleString('pt-BR')} →{' '}
+                          {r.endTime ? new Date(r.endTime).toLocaleString('pt-BR') : 'em aberto'}
+                          {r.purpose ? ` • ${r.purpose}` : ''}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await api.reservations.approve(r.id);
+                              showSuccess(`Reserva de ${r.environmentName} aprovada com sucesso.`);
+                              await loadAllData();
+                            } catch (err: any) {
+                              setError(err.message);
+                            }
+                          }}
+                          className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded transition cursor-pointer"
+                        >
+                          Aprovar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await api.reservations.reject(r.id);
+                              showSuccess(`Reserva de ${r.environmentName} recusada.`);
+                              await loadAllData();
+                            } catch (err: any) {
+                              setError(err.message);
+                            }
+                          }}
+                          className="px-3 py-1.5 bg-red-700 hover:bg-red-800 text-white text-xs font-bold rounded transition cursor-pointer"
+                        >
+                          Recusar
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          )}
           {/* Assistente Inteligente de Recomendação de Salas */}
           {user?.workspaceId && (
             <EnvironmentRecommendationAssistant
